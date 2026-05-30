@@ -1,0 +1,26 @@
+{
+  "name": "zero-db-monitoring-platform",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.5.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "pnpm --filter ./apps/monitoring-app start",
+    "android": "pnpm --filter ./apps/monitoring-app android",
+    "ios": "pnpm --filter ./apps/monitoring-app ios",
+    "web": "pnpm --filter ./apps/monitoring-app web",
+    "mobile": "bash scripts/start-mobile.sh",
+    "mobile:tunnel": "bash scripts/start-mobile.sh --tunnel",
+    "build:android:apk": "pnpm --filter ./apps/monitoring-app build:android:apk",
+    "build:android:dev": "pnpm --filter ./apps/monitoring-app build:android:dev",
+    "build:ios:preview": "pnpm --filter ./apps/monitoring-app build:ios:preview",
+    "build:ios:dev": "pnpm --filter ./apps/monitoring-app build:ios:dev",
+    "agent": "pnpm --filter ./apps/agent start",
+    "agent:once": "pnpm --filter ./apps/agent once",
+    "broker": "pnpm --filter ./apps/broker start",
+    "broker:dev": "pnpm --filter ./apps/broker dev",
+    "list": "pnpm -r list --depth -1"
+  }
+}

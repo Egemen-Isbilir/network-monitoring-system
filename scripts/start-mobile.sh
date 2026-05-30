@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+detect_host_ip() {
+  local route_ip
+  route_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{
+    for (i = 1; i <= NF; i += 1) {
+      if ($i == "src") {
+        print $(i + 1)
+        exit
+      }
+    }
+  }')"
+
+  if [[ -n "${route_ip}" ]]; then
+    printf '%s\n' "${route_ip}"
+    return
+  fi
+
+  hostname -I | awk '{print $1}'
+}
+
+HOST_IP="${MOBILE_HOST_IP:-$(detect_host_ip)}"
+
+if [[ -z "${HOST_IP}" ]]; then
+  printf 'Mobil ağ IP adresi bulunamadı. MOBILE_HOST_IP değişkeniyle elle ver.\n' >&2
+  exit 1
+fi
+
+export REACT_NATIVE_PACKAGER_HOSTNAME="${REACT_NATIVE_PACKAGER_HOSTNAME:-${HOST_IP}}"
+export EXPO_PUBLIC_BROKER_WS_URL="${EXPO_PUBLIC_BROKER_WS_URL:-ws://${HOST_IP}:8080/clients}"
+
+printf 'Expo mobile host: %s\n' "${REACT_NATIVE_PACKAGER_HOSTNAME}"
+printf 'Broker WebSocket: %s\n' "${EXPO_PUBLIC_BROKER_WS_URL}"
+printf 'Telefon aynı Wi-Fi ağındaysa Expo Go ile QR kodu okut.\n'
+
+HOST_MODE="--host lan"
+if [[ "${1:-}" == "--tunnel" ]]; then
+  HOST_MODE="--tunnel"
+  shift
+fi
+
+cd "${ROOT_DIR}"
+exec pnpm --filter ./apps/monitoring-app exec expo start ${HOST_MODE} "$@"

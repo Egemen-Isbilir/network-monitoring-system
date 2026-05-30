@@ -1,0 +1,19 @@
+{
+  "name": "broker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.js",
+  "bin": {
+    "zero-db-broker": "./src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@stdlib/utils-circular-buffer": "^0.2.1",
+    "@zero-db-monitoring/core": "workspace:*",
+    "ws": "^8.21.0"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "scheme": "zerodbmonitoring",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "web": {
+      "output": "static"
+    },
+    "android": {
+      "package": "com.zerodbmonitoring.monitoringapp"
+    },
+    "ios": {
+      "bundleIdentifier": "com.zerodbmonitoring.monitoringapp"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client"
+    ],
+    "name": "Zero DB Monitoring",
+    "slug": "monitoring-app"
+  }
+}

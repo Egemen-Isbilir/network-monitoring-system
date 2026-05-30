@@ -1,0 +1,17 @@
+node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
+.pnpm-store/
+.expo/
+dist/
+build/
+coverage/
+.runtime/
+.env
+.env.*
+.DS_Store
+
+apps/*/.expo/
+apps/*/web-build/
+apps/*/ios/
+apps/*/android/
