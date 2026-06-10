@@ -530,6 +530,7 @@ export default function MonitoringDashboard() {
           agentLabel={chartAgent}
           title="Network RX/TX"
           height={chartHeight}
+          colorMode={darkMode ? "dark" : "light"}
         />
       </View>
 
@@ -565,8 +566,10 @@ export default function MonitoringDashboard() {
       </View>
 
       <View style={styles.bottomStatusRow}>
-        <View style={[styles.statusPill, statusPillStyle(dashboard.status)]}>
-          <Text style={styles.statusPillText}>{statusLabel}</Text>
+        <View style={[styles.statusPill, statusPillStyle(dashboard.status, darkMode)]}>
+          <Text style={[styles.statusPillText, { color: darkMode ? theme.text : "#26343a" }]}>
+            {statusLabel}
+          </Text>
         </View>
       </View>
     </ScrollView>
@@ -943,7 +946,28 @@ function statusText(status: ConnectionStatus) {
   }
 }
 
-function statusPillStyle(status: ConnectionStatus) {
+function statusPillStyle(status: ConnectionStatus, darkMode = false) {
+  if (darkMode) {
+    if (status === "connected") {
+      return {
+        backgroundColor: "#17362f",
+        borderColor: "#2f8a70"
+      };
+    }
+
+    if (status === "offline") {
+      return {
+        backgroundColor: "#3a2421",
+        borderColor: "#7f4b40"
+      };
+    }
+
+    return {
+      backgroundColor: "#3b3218",
+      borderColor: "#8a7333"
+    };
+  }
+
   if (status === "connected") {
     return {
       backgroundColor: "#e6f5ef",

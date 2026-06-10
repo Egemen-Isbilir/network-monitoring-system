@@ -30,6 +30,7 @@ export type NetworkChartProps = {
   statusLabel?: string;
   agentLabel?: string;
   height?: number;
+  colorMode?: "light" | "dark";
 };
 
 type ChartDatum = {
@@ -40,8 +41,36 @@ type ChartDatum = {
 
 const RX_COLOR = "#007a6a";
 const TX_COLOR = "#b33682";
-const GRID_COLOR = "#d9e2e5";
-const FRAME_COLOR = "#bfcbd0";
+const CHART_THEMES = {
+  light: {
+    muted: "#627078",
+    text: "#142026",
+    badgeBackground: "#eef3f1",
+    badgeBorder: "#cfdbd6",
+    badgeText: "#2d3a40",
+    shellBackground: "#fbfdfc",
+    shellBorder: "#d5dee2",
+    grid: "#d9e2e5",
+    frame: "#bfcbd0",
+    axisLabel: "#4d5960",
+    readoutText: "#26343a",
+    barTrack: "#e8eef0"
+  },
+  dark: {
+    muted: "#9aabb2",
+    text: "#eef5f4",
+    badgeBackground: "#20282d",
+    badgeBorder: "#344148",
+    badgeText: "#d8e4e2",
+    shellBackground: "#11181c",
+    shellBorder: "#344148",
+    grid: "#344148",
+    frame: "#52636b",
+    axisLabel: "#b7c4c8",
+    readoutText: "#e5efed",
+    barTrack: "#2b363b"
+  }
+} as const;
 
 export function NetworkChart({
   data,
@@ -49,8 +78,10 @@ export function NetworkChart({
   title = "Network Throughput",
   statusLabel = "Broker",
   agentLabel = "No agent",
-  height = 280
+  height = 280,
+  colorMode = "light"
 }: NetworkChartProps) {
+  const theme = CHART_THEMES[colorMode];
   const chartData = useMemo(() => toChartData(data), [data]);
   const yMax = useMemo(() => toYAxisMax(chartData), [chartData]);
   const latestPoint = data.length > 0 ? data[data.length - 1] : null;
@@ -86,21 +117,34 @@ export function NetworkChart({
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleBlock}>
-          <Text style={styles.kicker}>{statusLabel}</Text>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.kicker, { color: theme.muted }]}>{statusLabel}</Text>
+          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
             {title}
           </Text>
         </View>
 
-        <View style={styles.agentBadge}>
+        <View style={[
+          styles.agentBadge,
+          {
+            backgroundColor: theme.badgeBackground,
+            borderColor: theme.badgeBorder
+          }
+        ]}>
           <Animated.View style={[styles.liveDot, liveDotStyle]} />
-          <Text style={styles.agentText} numberOfLines={1}>
+          <Text style={[styles.agentText, { color: theme.badgeText }]} numberOfLines={1}>
             {agentLabel}
           </Text>
         </View>
       </View>
 
-      <View style={[styles.chartShell, { height }]}>
+      <View style={[
+        styles.chartShell,
+        {
+          backgroundColor: theme.shellBackground,
+          borderColor: theme.shellBorder,
+          height
+        }
+      ]}>
         <CartesianChart
           data={chartData}
           xKey="x"
@@ -110,21 +154,21 @@ export function NetworkChart({
           domainPadding={{ left: 4, right: 4, top: 6 }}
           xAxis={{
             tickCount: 4,
-            lineColor: GRID_COLOR,
+            lineColor: theme.grid,
             lineWidth: 1,
             formatXLabel: (value) => formatTime(Number(value))
           }}
           yAxis={[
             {
               tickCount: 4,
-              lineColor: GRID_COLOR,
+              lineColor: theme.grid,
               lineWidth: 1,
-              labelColor: "#4d5960",
+              labelColor: theme.axisLabel,
               formatYLabel: (value) => formatMbps(Number(value))
             }
           ]}
           frame={{
-            lineColor: FRAME_COLOR,
+            lineColor: theme.frame,
             lineWidth: 1
           }}
         >
@@ -157,12 +201,14 @@ export function NetworkChart({
           label="RX (alınan veri)"
           value={latestPoint?.rxMbps ?? 0}
           animatedStyle={rxBarStyle}
+          theme={theme}
         />
         <ThroughputReadout
           color={TX_COLOR}
           label="TX (gönderilen veri)"
           value={latestPoint?.txMbps ?? 0}
           animatedStyle={txBarStyle}
+          theme={theme}
         />
       </View>
     </View>
@@ -173,21 +219,23 @@ function ThroughputReadout({
   color,
   label,
   value,
-  animatedStyle
+  animatedStyle,
+  theme
 }: {
   color: string;
   label: string;
   value: number;
   animatedStyle: ReturnType<typeof useAnimatedStyle>;
+  theme: typeof CHART_THEMES.light | typeof CHART_THEMES.dark;
 }) {
   return (
     <View style={styles.readout}>
       <View style={styles.readoutHeader}>
         <View style={[styles.legendSwatch, { backgroundColor: color }]} />
-        <Text style={styles.readoutLabel}>{label}</Text>
-        <Text style={styles.readoutValue}>{formatMbps(value)}</Text>
+        <Text style={[styles.readoutLabel, { color: theme.readoutText }]}>{label}</Text>
+        <Text style={[styles.readoutValue, { color: theme.readoutText }]}>{formatMbps(value)}</Text>
       </View>
-      <View style={styles.barTrack}>
+      <View style={[styles.barTrack, { backgroundColor: theme.barTrack }]}>
         <Animated.View
           style={[
             styles.barFill,
