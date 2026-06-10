@@ -465,9 +465,8 @@ export default function MonitoringDashboard() {
     >
       <View style={styles.header}>
         <View style={styles.headingBlock}>
-          <Text style={[styles.eyebrow, { color: theme.faint }]}>{surfaceLabel}</Text>
           <Text style={[styles.heading, { color: theme.text }]}>Gerçek Zamanlı Ağ ve Sistem İzleme</Text>
-          <Text style={[styles.brandText, { color: theme.muted }]}>ZERO DB</Text>
+          <Text style={[styles.brandText, { color: theme.muted }]}>ZERO DB / {surfaceLabel}</Text>
         </View>
         <ThemeSwitch
           darkMode={darkMode}
@@ -1007,13 +1006,6 @@ const styles = StyleSheet.create({
   headingBlock: {
     flex: 1,
     minWidth: 0
-  },
-  eyebrow: {
-    color: "#5f6e75",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0,
-    textTransform: "uppercase"
   },
   heading: {
     color: "#142026",
