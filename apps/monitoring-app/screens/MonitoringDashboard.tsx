@@ -108,6 +108,51 @@ const RECONNECT_MAX_MS = 6000;
 const PING_INTERVAL_MS = 3000;
 const PING_ERROR_MS = 10;
 
+type ThemePalette = {
+  page: string;
+  surface: string;
+  text: string;
+  muted: string;
+  faint: string;
+  border: string;
+  chip: string;
+  chipActive: string;
+  chipOffline: string;
+  chipOfflineBorder: string;
+  switchTrack: string;
+  switchKnob: string;
+};
+
+const LIGHT_THEME: ThemePalette = {
+  page: "#f5f7f8",
+  surface: "#ffffff",
+  text: "#142026",
+  muted: "#5f6e75",
+  faint: "#627078",
+  border: "#d9e1e4",
+  chip: "#f8fafb",
+  chipActive: "#e6f5ef",
+  chipOffline: "#faf7f4",
+  chipOfflineBorder: "#e0d4c9",
+  switchTrack: "#d8e2e1",
+  switchKnob: "#ffffff"
+};
+
+const DARK_THEME: ThemePalette = {
+  page: "#101417",
+  surface: "#171d21",
+  text: "#eef5f4",
+  muted: "#aebbc0",
+  faint: "#8fa0a7",
+  border: "#344148",
+  chip: "#20282d",
+  chipActive: "#183b35",
+  chipOffline: "#302521",
+  chipOfflineBorder: "#5a4037",
+  switchTrack: "#39464b",
+  switchKnob: "#eef5f4"
+};
+
 const EMPTY_STATS: BrokerStats = {
   uptimeSeconds: 0,
   knownAgents: 0,
@@ -125,6 +170,8 @@ export default function MonitoringDashboard() {
   const brokerUrl = useMemo(resolveBrokerUrl, []);
   const latestShared = useSharedValue<LiveNetworkSample | null>(null);
   const { width } = useWindowDimensions();
+  const [darkMode, setDarkMode] = useState(false);
+  const theme = darkMode ? DARK_THEME : LIGHT_THEME;
 
   const socketRef = useRef<WebSocket | null>(null);
   const agentsRef = useRef<AgentSummary[]>([]);
@@ -405,57 +452,65 @@ export default function MonitoringDashboard() {
 
   const latest = dashboard.latest;
   const statusLabel = statusText(dashboard.status);
-  const chartAgent = dashboard.selectedAgentId ?? "Agent bekleniyor";
+  const chartAgent = displayAgentName(dashboard.selectedAgentId);
   const surfaceLabel = Platform.OS === "web" ? "Web panel" : "Mobil uygulama";
   const chartHeight = width >= 760 ? 320 : 260;
   const pingError = isPingError(dashboard.pingMs);
 
   return (
     <ScrollView
-      style={styles.page}
+      style={[styles.page, { backgroundColor: theme.page }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
         <View style={styles.headingBlock}>
-          <Text style={styles.eyebrow}>Zero-DB Monitoring / {surfaceLabel}</Text>
-          <Text style={styles.heading}>Gerçek Zamanlı Ağ ve Sistem İzleme</Text>
+          <Text style={[styles.eyebrow, { color: theme.faint }]}>{surfaceLabel}</Text>
+          <Text style={[styles.heading, { color: theme.text }]}>Gerçek Zamanlı Ağ ve Sistem İzleme</Text>
+          <Text style={[styles.brandText, { color: theme.muted }]}>ZERO DB</Text>
         </View>
-        <View style={[styles.statusPill, statusPillStyle(dashboard.status)]}>
-          <Text style={styles.statusPillText}>{statusLabel}</Text>
-        </View>
+        <ThemeSwitch
+          darkMode={darkMode}
+          onToggle={() => setDarkMode((current) => !current)}
+          theme={theme}
+        />
       </View>
 
       <View style={styles.metricsGrid}>
         <MetricTile
-          label="Broker"
+          label="Broker (Merkez sunucu)"
           value={statusLabel}
           detail={compactUrl(dashboard.brokerUrl)}
           accent="#007a6a"
+          theme={theme}
         />
         <MetricTile
           label="Ping"
           value={formatPing(dashboard.pingMs)}
           detail={`limit ${PING_ERROR_MS}ms`}
           accent={pingError ? "#b15d4a" : "#4b67a1"}
+          theme={theme}
         />
         <MetricTile
           label="Agent"
           value={`${dashboard.onlineAgentCount}/${dashboard.agentCount}`}
           detail={chartAgent}
           accent="#b33682"
+          theme={theme}
         />
         <MetricTile
           label="CPU"
           value={formatPercent(latest?.cpuPercent ?? 0)}
-          detail="currentLoad"
+          detail="using"
           accent="#946200"
+          theme={theme}
         />
         <MetricTile
           label="RAM"
           value={formatPercent(latest?.memoryPercent ?? 0)}
-          detail="mem.used"
+          detail="using"
           accent="#4b67a1"
+          theme={theme}
         />
       </View>
 
@@ -464,9 +519,10 @@ export default function MonitoringDashboard() {
         manualAgentId={dashboard.manualAgentId}
         selectedAgentId={dashboard.selectedAgentId}
         onSelect={selectDashboardAgent}
+        theme={theme}
       />
 
-      <View style={styles.chartPanel}>
+      <View style={[styles.chartPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <NetworkChart
           data={dashboard.samples}
           latest={latestShared}
@@ -483,25 +539,35 @@ export default function MonitoringDashboard() {
           value={String(dashboard.stats.totalAgentMessages)}
           detail={`${dashboard.samples.length} örnek`}
           accent="#007a6a"
+          theme={theme}
         />
         <MetricTile
           label="Yayın"
           value={String(dashboard.stats.totalBroadcasts)}
           detail={`${dashboard.stats.uiClients} UI client`}
           accent="#b33682"
+          theme={theme}
         />
         <MetricTile
           label="Uptime"
           value={formatDuration(dashboard.stats.uptimeSeconds)}
           detail="broker"
           accent="#4b67a1"
+          theme={theme}
         />
         <MetricTile
           label="Hata"
           value={pingError ? "Hata" : String(dashboard.stats.totalInvalidMessages)}
           detail={pingError ? `${formatPing(dashboard.pingMs)} ping ${PING_ERROR_MS}ms üstü` : dashboard.lastError ?? "akış normal"}
           accent={pingError ? "#b15d4a" : "#946200"}
+          theme={theme}
         />
+      </View>
+
+      <View style={styles.bottomStatusRow}>
+        <View style={[styles.statusPill, statusPillStyle(dashboard.status)]}>
+          <Text style={styles.statusPillText}>{statusLabel}</Text>
+        </View>
       </View>
     </ScrollView>
   );
@@ -511,26 +577,28 @@ function AgentSelector({
   agents,
   manualAgentId,
   selectedAgentId,
-  onSelect
+  onSelect,
+  theme
 }: {
   agents: AgentSummary[];
   manualAgentId: string | null;
   selectedAgentId: string | null;
   onSelect: (agentId: string | null) => void;
+  theme: ThemePalette;
 }) {
   const onlineCount = agents.filter((agent) => agent.online && !agent.stale).length;
 
   return (
-    <View style={styles.selectorPanel}>
+    <View style={[styles.selectorPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={styles.selectorHeader}>
         <View style={styles.selectorTitleBlock}>
-          <Text style={styles.selectorLabel}>Sunucular</Text>
-          <Text style={styles.selectorValue}>
+          <Text style={[styles.selectorLabel, { color: theme.faint }]}>Sunucular</Text>
+          <Text style={[styles.selectorValue, { color: theme.text }]}>
             {onlineCount}/{agents.length} canlı
           </Text>
         </View>
-        <Text style={styles.selectorHint} numberOfLines={1}>
-          {selectedAgentId ?? "seçim bekleniyor"}
+        <Text style={[styles.selectorHint, { color: theme.muted }]} numberOfLines={1}>
+          {displayAgentName(selectedAgentId)}
         </Text>
       </View>
 
@@ -539,20 +607,15 @@ function AgentSelector({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.agentRail}
       >
-        <AgentChip
-          active={manualAgentId === null}
-          detail="en canlı"
-          label="Otomatik"
-          onPress={() => onSelect(null)}
-        />
         {agents.map((agent) => (
           <AgentChip
             key={agent.agentId}
             active={manualAgentId === agent.agentId || (manualAgentId === null && selectedAgentId === agent.agentId)}
             detail={formatAgentSignal(agent)}
-            label={agent.agentId}
+            label={displayAgentName(agent.agentId)}
             offline={!agent.online || agent.stale}
             onPress={() => onSelect(agent.agentId)}
+            theme={theme}
           />
         ))}
       </ScrollView>
@@ -565,13 +628,15 @@ function AgentChip({
   detail,
   label,
   offline = false,
-  onPress
+  onPress,
+  theme
 }: {
   active: boolean;
   detail: string;
   label: string;
   offline?: boolean;
   onPress: () => void;
+  theme: ThemePalette;
 }) {
   return (
     <Pressable
@@ -580,21 +645,55 @@ function AgentChip({
       onPress={onPress}
       style={({ pressed }) => [
         styles.agentChip,
+        { backgroundColor: theme.chip, borderColor: theme.border },
         active && styles.agentChipActive,
-        offline && styles.agentChipOffline,
+        active && { backgroundColor: theme.chipActive },
+        offline && { backgroundColor: theme.chipOffline, borderColor: theme.chipOfflineBorder },
         pressed && styles.agentChipPressed
       ]}
     >
       <View style={styles.agentChipTopline}>
         <View style={[styles.agentStatusDot, offline && styles.agentStatusDotOffline]} />
-        <Text style={styles.agentChipLabel} numberOfLines={1}>
+        <Text style={[styles.agentChipLabel, { color: theme.text }]} numberOfLines={1}>
           {label}
         </Text>
       </View>
-      <Text style={styles.agentChipDetail} numberOfLines={1}>
+      <Text style={[styles.agentChipDetail, { color: theme.muted }]} numberOfLines={1}>
         {detail}
       </Text>
     </Pressable>
+  );
+}
+
+function ThemeSwitch({
+  darkMode,
+  onToggle,
+  theme
+}: {
+  darkMode: boolean;
+  onToggle: () => void;
+  theme: ThemePalette;
+}) {
+  return (
+    <View style={styles.modeControl}>
+      <Text style={[styles.modeLabel, { color: theme.muted }]}>
+        {darkMode ? "Karanlık" : "Aydınlık"}
+      </Text>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: darkMode }}
+        onPress={onToggle}
+        style={[styles.modeSwitch, { backgroundColor: theme.switchTrack, borderColor: theme.border }]}
+      >
+        <View
+          style={[
+            styles.modeKnob,
+            { backgroundColor: theme.switchKnob },
+            darkMode && styles.modeKnobDark
+          ]}
+        />
+      </Pressable>
+    </View>
   );
 }
 
@@ -602,21 +701,23 @@ function MetricTile({
   label,
   value,
   detail,
-  accent
+  accent,
+  theme
 }: {
   label: string;
   value: string;
   detail: string;
   accent: string;
+  theme: ThemePalette;
 }) {
   return (
-    <View style={styles.metricTile}>
+    <View style={[styles.metricTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={[styles.metricAccent, { backgroundColor: accent }]} />
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue} numberOfLines={1}>
+      <Text style={[styles.metricLabel, { color: theme.faint }]} numberOfLines={2}>{label}</Text>
+      <Text style={[styles.metricValue, { color: theme.text }]} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={styles.metricDetail} numberOfLines={1}>
+      <Text style={[styles.metricDetail, { color: theme.muted }]} numberOfLines={1}>
         {detail}
       </Text>
     </View>
@@ -801,6 +902,18 @@ function compactUrl(value: string) {
     .replace(/([?&]token=)[^&#]+/g, "$1redacted");
 }
 
+function displayAgentName(agentId: string | null) {
+  if (!agentId) {
+    return "Agent bekleniyor";
+  }
+
+  if (agentId.toLowerCase() === "egemen-x64") {
+    return "Chaser x 64";
+  }
+
+  return agentId;
+}
+
 function formatAgentSignal(agent: AgentSummary) {
   if (!agent.online) {
     return "çevrimdışı";
@@ -884,6 +997,39 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0,
     lineHeight: 30
+  },
+  brandText: {
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 18,
+    marginTop: 2
+  },
+  modeControl: {
+    alignItems: "center",
+    flexShrink: 0,
+    gap: 6
+  },
+  modeLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0
+  },
+  modeSwitch: {
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 34,
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    width: 68
+  },
+  modeKnob: {
+    borderRadius: 14,
+    height: 28,
+    width: 28
+  },
+  modeKnobDark: {
+    transform: [{ translateX: 34 }]
   },
   statusPill: {
     borderRadius: 8,
@@ -999,6 +1145,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 12
+  },
+  bottomStatusRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "flex-end"
   },
   metricTile: {
     backgroundColor: "#ffffff",

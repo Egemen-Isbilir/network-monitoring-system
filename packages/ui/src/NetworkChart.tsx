@@ -154,13 +154,13 @@ export function NetworkChart({
       <View style={styles.readoutGrid}>
         <ThroughputReadout
           color={RX_COLOR}
-          label="RX"
+          label="RX (alınan veri)"
           value={latestPoint?.rxMbps ?? 0}
           animatedStyle={rxBarStyle}
         />
         <ThroughputReadout
           color={TX_COLOR}
-          label="TX"
+          label="TX (gönderilen veri)"
           value={latestPoint?.txMbps ?? 0}
           animatedStyle={txBarStyle}
         />
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0,
-    width: 24
+    width: 132
   },
   readoutValue: {
     color: "#26343a",

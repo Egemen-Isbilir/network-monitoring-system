@@ -14,6 +14,8 @@ Bu not, bugun yapilan degisikliklerin ve siradaki islerin kaybolmamasi icin ekle
 - Broker'a `client.ping` / `broker.pong` protokolu eklendi.
 - Dashboard'a gercek WebSocket round-trip ping sayaci eklendi.
 - Ping 10ms ustune cikinca alt sagdaki `Hata` kartinin hata durumuna gecmesi saglandi.
+- Dashboard baslik, broker etiketi, agent gorunen adi, CPU/RAM detay metni, RX/TX aciklamalari ve baglanti durumunun yeri guncellendi.
+- Dashboard'a sag ustte calisan aydinlik/karanlik mod anahtari eklendi.
 - README ve monitoring app dokumantasyonu proje ozelinde yenilendi.
 - `.env.example` eklendi.
 - `pnpm typecheck`, `pnpm broker:smoke`, `pnpm web:export`, `pnpm check` scriptleri eklendi.
