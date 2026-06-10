@@ -106,7 +106,7 @@ const COMMIT_INTERVAL_MS = 100;
 const RECONNECT_MIN_MS = 750;
 const RECONNECT_MAX_MS = 6000;
 const PING_INTERVAL_MS = 3000;
-const PING_ERROR_MS = 150;
+const PING_ERROR_MS = 10;
 
 const EMPTY_STATS: BrokerStats = {
   uptimeSeconds: 0,
@@ -499,7 +499,7 @@ export default function MonitoringDashboard() {
         <MetricTile
           label="Hata"
           value={pingError ? "Hata" : String(dashboard.stats.totalInvalidMessages)}
-          detail={pingError ? `${formatPing(dashboard.pingMs)} ping 150ms üstü` : dashboard.lastError ?? "akış normal"}
+          detail={pingError ? `${formatPing(dashboard.pingMs)} ping ${PING_ERROR_MS}ms üstü` : dashboard.lastError ?? "akış normal"}
           accent={pingError ? "#b15d4a" : "#946200"}
         />
       </View>

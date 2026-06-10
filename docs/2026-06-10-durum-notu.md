@@ -13,7 +13,7 @@ Bu not, bugun yapilan degisikliklerin ve siradaki islerin kaybolmamasi icin ekle
 - Mobil baslatma scripti LAN IP ve auth token ile uyumlu hale getirildi.
 - Broker'a `client.ping` / `broker.pong` protokolu eklendi.
 - Dashboard'a gercek WebSocket round-trip ping sayaci eklendi.
-- Ping 150ms ustune cikinca alt sagdaki `Hata` kartinin hata durumuna gecmesi saglandi.
+- Ping 10ms ustune cikinca alt sagdaki `Hata` kartinin hata durumuna gecmesi saglandi.
 - README ve monitoring app dokumantasyonu proje ozelinde yenilendi.
 - `.env.example` eklendi.
 - `pnpm typecheck`, `pnpm broker:smoke`, `pnpm web:export`, `pnpm check` scriptleri eklendi.
