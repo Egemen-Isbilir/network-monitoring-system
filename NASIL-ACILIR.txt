@@ -1,0 +1,59 @@
+ZERO DB Monitoring panelini acma adimlari
+=========================================
+
+Bu dosya /home/egemen/Desktop/algorithm klasoru icindir.
+
+1. Broker'i ac
+---------------
+
+Yeni bir terminal ac ve sunu calistir:
+
+cd /home/egemen/Desktop/algorithm
+pnpm broker
+
+
+2. Agent'i ac
+-------------
+
+Ikinci bir terminal ac ve sunu calistir:
+
+cd /home/egemen/Desktop/algorithm
+pnpm agent
+
+
+3. Web paneli ac
+----------------
+
+Ucuncu bir terminal ac ve sunu calistir:
+
+cd /home/egemen/Desktop/algorithm
+pnpm web:export
+python3 -m http.server 19006 --bind 0.0.0.0 --directory /tmp/zero-db-monitoring-web
+
+
+4. Tarayicidan gir
+------------------
+
+Kendi bilgisayarinda:
+
+http://127.0.0.1:19006/
+
+Ayni Wi-Fi agindaki baska kullanicilar icin:
+
+http://192.168.1.4:19006/
+
+
+5. Kapatma
+----------
+
+Acik olan 3 terminalde de Ctrl + C yap.
+
+
+Kisa ozet
+---------
+
+1. pnpm broker
+2. pnpm agent
+3. pnpm web:export
+4. python3 -m http.server 19006 --bind 0.0.0.0 --directory /tmp/zero-db-monitoring-web
+5. http://127.0.0.1:19006/ adresine gir
