@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import http from "node:http";
+import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import process from "node:process";
 import { URL } from "node:url";
@@ -50,6 +51,7 @@ const config = Object.freeze({
     64 * 1024 * 1024
   ),
   staleAgentMs: readIntegerEnv("BROKER_STALE_AGENT_MS", DEFAULT_STALE_AGENT_MS, 1000, 300000),
+  authToken: String(process.env.BROKER_AUTH_TOKEN || ""),
   verbose: process.env.BROKER_VERBOSE === "1"
 });
 
@@ -89,7 +91,8 @@ server.listen(config.port, config.host, () => {
     clientEndpoint: `ws://${printableHost(config.host)}:${config.port}/clients`,
     broadcastHz: config.broadcastHz,
     broadcastIntervalMs: config.broadcastIntervalMs,
-    agentBufferSize: config.agentBufferSize
+    agentBufferSize: config.agentBufferSize,
+    authEnabled: isAuthEnabled()
   });
 });
 
@@ -118,6 +121,7 @@ function printableHost(host) {
 
 function handleHttpRequest(request, response) {
   const requestUrl = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+  const authenticated = isAuthenticatedRequest(requestUrl, request.headers);
 
   if (request.method === "GET" && requestUrl.pathname === "/healthz") {
     sendJson(response, 200, {
@@ -125,12 +129,18 @@ function handleHttpRequest(request, response) {
       service: "zero-db-broker",
       now: new Date().toISOString(),
       uptimeSeconds: Math.round((Date.now() - startedAtMs) / 1000),
-      stats: brokerStats()
+      authRequired: isAuthEnabled(),
+      stats: authenticated ? brokerStats() : null
     });
     return;
   }
 
   if (request.method === "GET" && requestUrl.pathname === "/agents") {
+    if (!authenticated) {
+      sendUnauthorized(response);
+      return;
+    }
+
     sendJson(response, 200, {
       type: "broker.agents",
       version: 1,
@@ -161,6 +171,14 @@ function sendJson(response, statusCode, payload) {
   response.end(body);
 }
 
+function sendUnauthorized(response) {
+  sendJson(response, 401, {
+    ok: false,
+    error: "unauthorized",
+    authRequired: true
+  });
+}
+
 function handleUpgrade(request, socket, head) {
   const requestUrl = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
   const role = roleFromPath(requestUrl.pathname);
@@ -168,6 +186,19 @@ function handleUpgrade(request, socket, head) {
   if (!role) {
     socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
     socket.destroy();
+    return;
+  }
+
+  if (!isAuthenticatedRequest(requestUrl, request.headers)) {
+    totalInvalidMessages += 1;
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    log("warn", "websocket rejected", {
+      role,
+      path: requestUrl.pathname,
+      reason: "unauthorized",
+      remoteAddress: request.socket.remoteAddress || "unknown"
+    });
     return;
   }
 
@@ -179,6 +210,7 @@ function handleUpgrade(request, socket, head) {
       connectedAtMs: Date.now(),
       remoteAddress: request.socket.remoteAddress || "unknown",
       agentId: sanitizeAgentId(requestUrl.searchParams.get("agentId") || ""),
+      authenticated: true,
       subscriptions: null
     };
     wsServer.emit("connection", webSocket, request);
@@ -253,7 +285,8 @@ function handleWebSocketConnection(webSocket) {
         clients: "/clients",
         health: "/healthz"
       },
-      broadcastHz: config.broadcastHz
+      broadcastHz: config.broadcastHz,
+      authRequired: isAuthEnabled()
     });
 
     safeSend(webSocket, createSnapshot({
@@ -319,6 +352,18 @@ function handleClientMessage(webSocket, payload, isBinary) {
 
   totalUiMessages += 1;
 
+  if (parsed.type === "client.ping") {
+    safeSend(webSocket, {
+      type: "broker.pong",
+      version: 1,
+      clientId: meta.id,
+      clientTimestampMs: Number(parsed.timestampMs) || null,
+      timestamp: new Date().toISOString(),
+      timestampMs: Date.now()
+    });
+    return;
+  }
+
   if (parsed.type === "client.subscribe") {
     const subscriptions = normalizeSubscription(parsed.agentIds);
     meta.subscriptions = subscriptions;
@@ -362,6 +407,54 @@ function parseJson(rawJson) {
   } catch {
     return null;
   }
+}
+
+function isAuthEnabled() {
+  return config.authToken.length > 0;
+}
+
+function isAuthenticatedRequest(requestUrl, headers) {
+  if (!isAuthEnabled()) {
+    return true;
+  }
+
+  return safeTokenEqual(readAuthToken(requestUrl, headers), config.authToken);
+}
+
+function readAuthToken(requestUrl, headers) {
+  const queryToken = requestUrl.searchParams.get("token");
+  if (queryToken) {
+    return queryToken;
+  }
+
+  const monitorToken = headers["x-monitoring-token"];
+  if (typeof monitorToken === "string" && monitorToken) {
+    return monitorToken;
+  }
+
+  const authorization = headers.authorization;
+  if (typeof authorization === "string") {
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
+    if (match) {
+      return match[1].trim();
+    }
+  }
+
+  return "";
+}
+
+function safeTokenEqual(received, expected) {
+  if (!received) {
+    return false;
+  }
+
+  const receivedBuffer = Buffer.from(received);
+  const expectedBuffer = Buffer.from(expected);
+  if (receivedBuffer.length !== expectedBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(receivedBuffer, expectedBuffer);
 }
 
 function rejectMessage(webSocket, error) {

@@ -1,29 +1,45 @@
-# Expo Skia example
+# Monitoring App
 
-Use [`expo-router`](https://docs.expo.dev/router/introduction/) with [`@shopify/react-native-skia`](https://shopify.github.io/react-native-skia/) to build beautiful, high-performance graphics applications across web and native.
+Expo tabanlı web, Android ve iOS dashboard uygulaması. Ana ekran `screens/MonitoringDashboard.tsx` içindedir; web tarafında Skia WASM yüklemesi için `components/with-skia-web.tsx`, native tarafta doğrudan `components/with-skia-web.native.tsx` kullanılır.
 
-## Launch your own
+## Çalıştırma
 
-[![Launch with Expo](https://github.com/expo/examples/blob/master/.gh-assets/launch.svg?raw=true)](https://launch.expo.dev/?github=https://github.com/expo/examples/tree/master/with-skia)
-
-## 🚀 How to use
-
-```sh
-npx create-expo-app -e with-skia
+```bash
+pnpm --filter ./apps/monitoring-app web
+pnpm --filter ./apps/monitoring-app android
+pnpm --filter ./apps/monitoring-app ios
 ```
 
-- Load Skia components with `React.lazy` to ensure they aren't loaded on the server.
-- Using a custom suspensy component in `components/async-skia.tsx` to suspend the UI on web until the Skia WASM is fetched and loaded. This ensures errors and pending states are handled in React.
-- A postinstall script copies the `canvaskit.wasm` file to the `public` folder for web support. This must be hosted to work on web, use `eas deploy` to push to production.
+Mobil LAN akışı için kökten çalıştır:
 
-## Deploy
+```bash
+pnpm mobile
+```
 
-Deploy on all platforms with Expo Application Services (EAS).
+## Broker Bağlantısı
 
-- Deploy the website: `npx eas-cli deploy` — [Learn more](https://docs.expo.dev/eas/hosting/get-started/)
-- Deploy on iOS and Android using: `npx eas-cli build` — [Learn more](https://expo.dev/eas)
+Varsayılanlar:
 
-## 📝 Notes
+- Web: bulunduğu host üzerinden `ws://<host>:8080/clients`
+- Android emulator: `ws://10.0.2.2:8080/clients`
+- Diğer native: `ws://127.0.0.1:8080/clients`
 
-- [Expo Router: Docs](https://docs.expo.dev/router/introduction/)
-- [React Native Skia: Docs](https://shopify.github.io/react-native-skia/)
+Override:
+
+```bash
+EXPO_PUBLIC_BROKER_WS_URL=ws://192.168.1.10:8080/clients pnpm web
+```
+
+Token gerekiyorsa:
+
+```bash
+EXPO_PUBLIC_BROKER_AUTH_TOKEN=<token> pnpm web
+```
+
+## Build
+
+```bash
+pnpm --filter ./apps/monitoring-app exec expo export -p web
+pnpm --filter ./apps/monitoring-app build:android:apk
+pnpm --filter ./apps/monitoring-app build:ios:preview
+```

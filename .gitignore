@@ -7,8 +7,10 @@ dist/
 build/
 coverage/
 .runtime/
+__pycache__/
 .env
 .env.*
+!.env.example
 .DS_Store
 
 apps/*/.expo/

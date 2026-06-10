@@ -31,9 +31,15 @@ fi
 
 export REACT_NATIVE_PACKAGER_HOSTNAME="${REACT_NATIVE_PACKAGER_HOSTNAME:-${HOST_IP}}"
 export EXPO_PUBLIC_BROKER_WS_URL="${EXPO_PUBLIC_BROKER_WS_URL:-ws://${HOST_IP}:8080/clients}"
+export EXPO_PUBLIC_BROKER_AUTH_TOKEN="${EXPO_PUBLIC_BROKER_AUTH_TOKEN:-${BROKER_AUTH_TOKEN:-}}"
 
 printf 'Expo mobile host: %s\n' "${REACT_NATIVE_PACKAGER_HOSTNAME}"
 printf 'Broker WebSocket: %s\n' "${EXPO_PUBLIC_BROKER_WS_URL}"
+if [[ -n "${EXPO_PUBLIC_BROKER_AUTH_TOKEN}" ]]; then
+  printf 'Broker auth: enabled\n'
+else
+  printf 'Broker auth: disabled\n'
+fi
 printf 'Telefon aynı Wi-Fi ağındaysa Expo Go ile QR kodu okut.\n'
 
 HOST_MODE="--host lan"

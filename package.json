@@ -21,6 +21,10 @@
     "agent:once": "pnpm --filter ./apps/agent once",
     "broker": "pnpm --filter ./apps/broker start",
     "broker:dev": "pnpm --filter ./apps/broker dev",
+    "typecheck": "pnpm --filter ./apps/monitoring-app exec tsc --noEmit",
+    "broker:smoke": "node scripts/smoke-broker.mjs",
+    "web:export": "rm -rf /tmp/zero-db-monitoring-web && pnpm --filter ./apps/monitoring-app exec expo export -p web --output-dir /tmp/zero-db-monitoring-web",
+    "check": "pnpm typecheck && pnpm broker:smoke && pnpm web:export",
     "list": "pnpm -r list --depth -1"
   }
 }

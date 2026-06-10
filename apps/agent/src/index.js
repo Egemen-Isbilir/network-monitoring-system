@@ -20,6 +20,7 @@ const args = new Set(process.argv.slice(2));
 const config = Object.freeze({
   agentId: sanitizeAgentId(process.env.AGENT_ID || `${os.hostname()}-${os.arch()}`),
   brokerUrl: process.env.BROKER_URL || DEFAULT_BROKER_URL,
+  authToken: String(process.env.AGENT_AUTH_TOKEN || process.env.BROKER_AUTH_TOKEN || ""),
   sampleIntervalMs: readIntegerEnv("SAMPLE_INTERVAL_MS", SAMPLE_INTERVAL_MS, 100, 60000),
   bufferSize: readIntegerEnv("AGENT_BUFFER_SIZE", AGENT_BUFFER_SIZE, 1, 86400),
   reconnectMinMs: readIntegerEnv("AGENT_RECONNECT_MIN_MS", RECONNECT_MIN_MS, 250, 60000),
@@ -45,7 +46,8 @@ let failedSamples = 0;
 
 log("info", "agent starting", {
   agentId: config.agentId,
-  brokerUrl: config.brokerUrl,
+  brokerUrl: redactUrl(config.brokerUrl),
+  authEnabled: config.authToken.length > 0,
   sampleIntervalMs: config.sampleIntervalMs,
   bufferSize: config.bufferSize,
   once: config.once
@@ -83,6 +85,22 @@ function sanitizeAgentId(value) {
     || "agent";
 }
 
+function withAuthToken(url) {
+  if (!config.authToken || /[?&]token=/.test(url)) {
+    return url;
+  }
+
+  const hashIndex = url.indexOf("#");
+  const base = hashIndex === -1 ? url : url.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : url.slice(hashIndex);
+  const separator = base.includes("?") ? "&" : "?";
+  return `${base}${separator}token=${encodeURIComponent(config.authToken)}${hash}`;
+}
+
+function redactUrl(url) {
+  return url.replace(/([?&]token=)[^&#]+/g, "$1redacted");
+}
+
 function connectToBroker() {
   if (stopped || config.once) {
     return;
@@ -92,14 +110,22 @@ function connectToBroker() {
     return;
   }
 
-  socket = new WebSocket(config.brokerUrl, {
+  const socketOptions = {
     handshakeTimeout: 5000,
     perMessageDeflate: false
-  });
+  };
+
+  if (config.authToken) {
+    socketOptions.headers = {
+      authorization: `Bearer ${config.authToken}`
+    };
+  }
+
+  socket = new WebSocket(withAuthToken(config.brokerUrl), socketOptions);
 
   socket.on("open", () => {
     reconnectDelayMs = config.reconnectMinMs;
-    log("info", "connected to broker", { brokerUrl: config.brokerUrl });
+    log("info", "connected to broker", { brokerUrl: redactUrl(config.brokerUrl) });
     sendControlMessage(createHelloMessage());
     flushOfflineBuffer();
   });

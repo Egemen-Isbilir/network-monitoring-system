@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View
 } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
@@ -38,6 +40,11 @@ type AgentSummary = {
   agentId: string;
   online: boolean;
   stale: boolean;
+  connections?: number;
+  lastSeenAt?: string | null;
+  latestReceivedAt?: string | null;
+  receivedMetrics?: number;
+  bufferCount?: number;
   latest: AgentMetrics | null;
   history?: AgentHistoryEntry[];
 };
@@ -73,12 +80,21 @@ type BrokerSnapshot = {
   agents?: AgentSummary[];
 };
 
+type BrokerPong = {
+  type: "broker.pong";
+  timestampMs?: number;
+  clientTimestampMs?: number | null;
+};
+
 type DashboardState = {
   status: ConnectionStatus;
   brokerUrl: string;
+  agents: AgentSummary[];
   samples: NetworkChartPoint[];
   latest: LiveNetworkSample | null;
+  pingMs: number | null;
   stats: BrokerStats;
+  manualAgentId: string | null;
   selectedAgentId: string | null;
   agentCount: number;
   onlineAgentCount: number;
@@ -89,6 +105,8 @@ const MAX_POINTS = 180;
 const COMMIT_INTERVAL_MS = 100;
 const RECONNECT_MIN_MS = 750;
 const RECONNECT_MAX_MS = 6000;
+const PING_INTERVAL_MS = 3000;
+const PING_ERROR_MS = 150;
 
 const EMPTY_STATS: BrokerStats = {
   uptimeSeconds: 0,
@@ -106,11 +124,16 @@ const EMPTY_STATS: BrokerStats = {
 export default function MonitoringDashboard() {
   const brokerUrl = useMemo(resolveBrokerUrl, []);
   const latestShared = useSharedValue<LiveNetworkSample | null>(null);
+  const { width } = useWindowDimensions();
 
+  const socketRef = useRef<WebSocket | null>(null);
+  const agentsRef = useRef<AgentSummary[]>([]);
   const samplesRef = useRef<NetworkChartPoint[]>([]);
   const seenSampleKeysRef = useRef<Set<string>>(new Set());
+  const manualAgentIdRef = useRef<string | null>(null);
   const selectedAgentIdRef = useRef<string | null>(null);
   const latestRef = useRef<LiveNetworkSample | null>(null);
+  const pingMsRef = useRef<number | null>(null);
   const statsRef = useRef<BrokerStats>(EMPTY_STATS);
   const agentCountRef = useRef(0);
   const onlineAgentCountRef = useRef(0);
@@ -120,18 +143,61 @@ export default function MonitoringDashboard() {
   const [dashboard, setDashboard] = useState<DashboardState>({
     status: "connecting",
     brokerUrl,
+    agents: [],
     samples: [],
     latest: null,
+    pingMs: null,
     stats: EMPTY_STATS,
+    manualAgentId: null,
     selectedAgentId: null,
     agentCount: 0,
     onlineAgentCount: 0,
     lastError: null
   });
 
+  const requestSnapshot = () => {
+    const socket = socketRef.current;
+    if (socket?.readyState !== 1) {
+      return;
+    }
+
+    socket.send(JSON.stringify({
+      type: "client.getSnapshot",
+      includeHistory: true,
+      historyLimit: MAX_POINTS
+    }));
+  };
+
+  const selectDashboardAgent = (agentId: string | null) => {
+    manualAgentIdRef.current = agentId;
+
+    const nextAgent = selectAgent(agentsRef.current, agentId);
+    const nextAgentId = nextAgent?.agentId ?? null;
+
+    if (selectedAgentIdRef.current !== nextAgentId) {
+      samplesRef.current = [];
+      seenSampleKeysRef.current.clear();
+      latestRef.current = null;
+      latestShared.value = null;
+    }
+
+    selectedAgentIdRef.current = nextAgentId;
+
+    setDashboard((current) => ({
+      ...current,
+      manualAgentId: agentId,
+      selectedAgentId: nextAgentId,
+      samples: samplesRef.current.slice(),
+      latest: latestRef.current
+    }));
+
+    requestSnapshot();
+  };
+
   useEffect(() => {
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
     let reconnectDelayMs = RECONNECT_MIN_MS;
     let disposed = false;
 
@@ -140,6 +206,24 @@ export default function MonitoringDashboard() {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
+    };
+
+    const clearPing = () => {
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
+
+    const sendPing = () => {
+      if (!socket || socket.readyState !== 1) {
+        return;
+      }
+
+      socket.send(JSON.stringify({
+        type: "client.ping",
+        timestampMs: Date.now()
+      }));
     };
 
     const scheduleCommit = (status?: ConnectionStatus, error?: string | null) => {
@@ -157,9 +241,12 @@ export default function MonitoringDashboard() {
         setDashboard((current) => ({
           ...current,
           status: status ?? current.status,
+          agents: agentsRef.current.slice(),
           samples: samplesRef.current.slice(),
           latest: latestRef.current,
+          pingMs: pingMsRef.current,
           stats: statsRef.current,
+          manualAgentId: manualAgentIdRef.current,
           selectedAgentId: selectedAgentIdRef.current,
           agentCount: agentCountRef.current,
           onlineAgentCount: onlineAgentCountRef.current,
@@ -174,6 +261,7 @@ export default function MonitoringDashboard() {
       }
 
       clearReconnect();
+      clearPing();
       setDashboard((current) => ({
         ...current,
         status: current.latest ? "reconnecting" : "connecting",
@@ -181,10 +269,13 @@ export default function MonitoringDashboard() {
       }));
 
       socket = new WebSocket(brokerUrl);
+      socketRef.current = socket;
 
       socket.onopen = () => {
         reconnectDelayMs = RECONNECT_MIN_MS;
         socket?.send(JSON.stringify({ type: "client.getSnapshot", includeHistory: true, historyLimit: MAX_POINTS }));
+        sendPing();
+        pingTimer = setInterval(sendPing, PING_INTERVAL_MS);
         scheduleCommit("connected", null);
       };
 
@@ -192,6 +283,12 @@ export default function MonitoringDashboard() {
         const message = parseJson(String(event.data));
         if (isBrokerSnapshot(message)) {
           applySnapshot(message);
+          scheduleCommit("connected", null);
+          return;
+        }
+
+        if (isBrokerPong(message)) {
+          applyPong(message);
           scheduleCommit("connected", null);
         }
       };
@@ -207,6 +304,7 @@ export default function MonitoringDashboard() {
 
         const delayMs = reconnectDelayMs;
         reconnectDelayMs = Math.min(RECONNECT_MAX_MS, reconnectDelayMs * 1.7);
+        clearPing();
         scheduleCommit(latestRef.current ? "reconnecting" : "offline", null);
         reconnectTimer = setTimeout(connect, delayMs);
       };
@@ -214,13 +312,19 @@ export default function MonitoringDashboard() {
 
     const applySnapshot = (snapshot: BrokerSnapshot) => {
       const agents = Array.isArray(snapshot.agents) ? snapshot.agents : [];
-      const selectedAgent = selectAgent(agents);
+      const selectedAgent = selectAgent(agents, manualAgentIdRef.current);
 
+      agentsRef.current = agents;
       statsRef.current = normalizeStats(snapshot.stats);
       agentCountRef.current = agents.length;
       onlineAgentCountRef.current = agents.filter((agent) => agent.online).length;
 
       if (!selectedAgent) {
+        if (selectedAgentIdRef.current) {
+          selectedAgentIdRef.current = null;
+          samplesRef.current = [];
+          seenSampleKeysRef.current.clear();
+        }
         latestRef.current = null;
         latestShared.value = null;
         return;
@@ -267,11 +371,21 @@ export default function MonitoringDashboard() {
       ].slice(-MAX_POINTS);
     };
 
+    const applyPong = (pong: BrokerPong) => {
+      const startedAtMs = safePositiveNumber(pong.clientTimestampMs);
+      if (!startedAtMs) {
+        return;
+      }
+
+      pingMsRef.current = Math.max(0, Math.round(Date.now() - startedAtMs));
+    };
+
     connect();
 
     return () => {
       disposed = true;
       clearReconnect();
+      clearPing();
       if (commitTimerRef.current) {
         clearTimeout(commitTimerRef.current);
         commitTimerRef.current = null;
@@ -281,6 +395,9 @@ export default function MonitoringDashboard() {
         socket.onmessage = null;
         socket.onerror = null;
         socket.onclose = null;
+        if (socketRef.current === socket) {
+          socketRef.current = null;
+        }
         socket.close();
       }
     };
@@ -289,6 +406,9 @@ export default function MonitoringDashboard() {
   const latest = dashboard.latest;
   const statusLabel = statusText(dashboard.status);
   const chartAgent = dashboard.selectedAgentId ?? "Agent bekleniyor";
+  const surfaceLabel = Platform.OS === "web" ? "Web panel" : "Mobil uygulama";
+  const chartHeight = width >= 760 ? 320 : 260;
+  const pingError = isPingError(dashboard.pingMs);
 
   return (
     <ScrollView
@@ -298,7 +418,7 @@ export default function MonitoringDashboard() {
     >
       <View style={styles.header}>
         <View style={styles.headingBlock}>
-          <Text style={styles.eyebrow}>Zero-DB Monitoring</Text>
+          <Text style={styles.eyebrow}>Zero-DB Monitoring / {surfaceLabel}</Text>
           <Text style={styles.heading}>Gerçek Zamanlı Ağ ve Sistem İzleme</Text>
         </View>
         <View style={[styles.statusPill, statusPillStyle(dashboard.status)]}>
@@ -312,6 +432,12 @@ export default function MonitoringDashboard() {
           value={statusLabel}
           detail={compactUrl(dashboard.brokerUrl)}
           accent="#007a6a"
+        />
+        <MetricTile
+          label="Ping"
+          value={formatPing(dashboard.pingMs)}
+          detail={`limit ${PING_ERROR_MS}ms`}
+          accent={pingError ? "#b15d4a" : "#4b67a1"}
         />
         <MetricTile
           label="Agent"
@@ -333,6 +459,13 @@ export default function MonitoringDashboard() {
         />
       </View>
 
+      <AgentSelector
+        agents={dashboard.agents}
+        manualAgentId={dashboard.manualAgentId}
+        selectedAgentId={dashboard.selectedAgentId}
+        onSelect={selectDashboardAgent}
+      />
+
       <View style={styles.chartPanel}>
         <NetworkChart
           data={dashboard.samples}
@@ -340,7 +473,7 @@ export default function MonitoringDashboard() {
           statusLabel={statusLabel}
           agentLabel={chartAgent}
           title="Network RX/TX"
-          height={300}
+          height={chartHeight}
         />
       </View>
 
@@ -365,12 +498,103 @@ export default function MonitoringDashboard() {
         />
         <MetricTile
           label="Hata"
-          value={String(dashboard.stats.totalInvalidMessages)}
-          detail={dashboard.lastError ?? "akış normal"}
-          accent="#946200"
+          value={pingError ? "Hata" : String(dashboard.stats.totalInvalidMessages)}
+          detail={pingError ? `${formatPing(dashboard.pingMs)} ping 150ms üstü` : dashboard.lastError ?? "akış normal"}
+          accent={pingError ? "#b15d4a" : "#946200"}
         />
       </View>
     </ScrollView>
+  );
+}
+
+function AgentSelector({
+  agents,
+  manualAgentId,
+  selectedAgentId,
+  onSelect
+}: {
+  agents: AgentSummary[];
+  manualAgentId: string | null;
+  selectedAgentId: string | null;
+  onSelect: (agentId: string | null) => void;
+}) {
+  const onlineCount = agents.filter((agent) => agent.online && !agent.stale).length;
+
+  return (
+    <View style={styles.selectorPanel}>
+      <View style={styles.selectorHeader}>
+        <View style={styles.selectorTitleBlock}>
+          <Text style={styles.selectorLabel}>Sunucular</Text>
+          <Text style={styles.selectorValue}>
+            {onlineCount}/{agents.length} canlı
+          </Text>
+        </View>
+        <Text style={styles.selectorHint} numberOfLines={1}>
+          {selectedAgentId ?? "seçim bekleniyor"}
+        </Text>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.agentRail}
+      >
+        <AgentChip
+          active={manualAgentId === null}
+          detail="en canlı"
+          label="Otomatik"
+          onPress={() => onSelect(null)}
+        />
+        {agents.map((agent) => (
+          <AgentChip
+            key={agent.agentId}
+            active={manualAgentId === agent.agentId || (manualAgentId === null && selectedAgentId === agent.agentId)}
+            detail={formatAgentSignal(agent)}
+            label={agent.agentId}
+            offline={!agent.online || agent.stale}
+            onPress={() => onSelect(agent.agentId)}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function AgentChip({
+  active,
+  detail,
+  label,
+  offline = false,
+  onPress
+}: {
+  active: boolean;
+  detail: string;
+  label: string;
+  offline?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.agentChip,
+        active && styles.agentChipActive,
+        offline && styles.agentChipOffline,
+        pressed && styles.agentChipPressed
+      ]}
+    >
+      <View style={styles.agentChipTopline}>
+        <View style={[styles.agentStatusDot, offline && styles.agentStatusDotOffline]} />
+        <Text style={styles.agentChipLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+      <Text style={styles.agentChipDetail} numberOfLines={1}>
+        {detail}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -402,16 +626,17 @@ function MetricTile({
 function resolveBrokerUrl() {
   const envUrl =
     typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_BROKER_WS_URL : undefined;
+  const authToken =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_BROKER_AUTH_TOKEN : undefined;
 
   if (envUrl) {
-    return envUrl;
+    return withAuthToken(envUrl, authToken);
   }
 
+  let resolvedUrl: string;
   if (Platform.OS === "android") {
-    return "ws://10.0.2.2:8080/clients";
-  }
-
-  if (Platform.OS === "web") {
+    resolvedUrl = "ws://10.0.2.2:8080/clients";
+  } else if (Platform.OS === "web") {
     const runtime = globalThis as unknown as {
       location?: {
         hostname?: string;
@@ -420,10 +645,24 @@ function resolveBrokerUrl() {
     };
     const host = runtime.location?.hostname || "127.0.0.1";
     const protocol = runtime.location?.protocol === "https:" ? "wss" : "ws";
-    return `${protocol}://${host}:8080/clients`;
+    resolvedUrl = `${protocol}://${host}:8080/clients`;
+  } else {
+    resolvedUrl = "ws://127.0.0.1:8080/clients";
   }
 
-  return "ws://127.0.0.1:8080/clients";
+  return withAuthToken(resolvedUrl, authToken);
+}
+
+function withAuthToken(url: string, token: string | undefined) {
+  if (!token || /[?&]token=/.test(url)) {
+    return url;
+  }
+
+  const hashIndex = url.indexOf("#");
+  const base = hashIndex === -1 ? url : url.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : url.slice(hashIndex);
+  const separator = base.includes("?") ? "&" : "?";
+  return `${base}${separator}token=${encodeURIComponent(token)}${hash}`;
 }
 
 function parseJson(raw: string): unknown {
@@ -442,7 +681,22 @@ function isBrokerSnapshot(value: unknown): value is BrokerSnapshot {
   );
 }
 
-function selectAgent(agents: AgentSummary[]) {
+function isBrokerPong(value: unknown): value is BrokerPong {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { type?: unknown }).type === "broker.pong"
+  );
+}
+
+function selectAgent(agents: AgentSummary[], requestedAgentId: string | null = null) {
+  if (requestedAgentId) {
+    const requested = agents.find((agent) => agent.agentId === requestedAgentId);
+    if (requested) {
+      return requested;
+    }
+  }
+
   const withMetrics = agents.filter((agent) => agent.latest?.type === "agent.metrics");
   return (
     withMetrics.find((agent) => agent.online && !agent.stale) ??
@@ -529,8 +783,38 @@ function formatDuration(seconds: number) {
   return `${hours}h ${minutes % 60}m`;
 }
 
+function formatPing(value: number | null) {
+  if (value === null) {
+    return "--";
+  }
+
+  return `${Math.round(Math.max(0, value))}ms`;
+}
+
+function isPingError(value: number | null) {
+  return value !== null && value > PING_ERROR_MS;
+}
+
 function compactUrl(value: string) {
-  return value.replace(/^wss?:\/\//, "");
+  return value
+    .replace(/^wss?:\/\//, "")
+    .replace(/([?&]token=)[^&#]+/g, "$1redacted");
+}
+
+function formatAgentSignal(agent: AgentSummary) {
+  if (!agent.online) {
+    return "çevrimdışı";
+  }
+
+  if (agent.stale) {
+    return "gecikmiş";
+  }
+
+  if (agent.latest?.type !== "agent.metrics") {
+    return "metrik yok";
+  }
+
+  return `CPU ${formatPercent(agent.latest.cpu?.currentLoad ?? 0)} RAM ${formatPercent(agent.latest.memory?.usedPercent ?? 0)}`;
 }
 
 function statusText(status: ConnectionStatus) {
@@ -612,6 +896,98 @@ const styles = StyleSheet.create({
     color: "#26343a",
     fontSize: 13,
     fontWeight: "800",
+    letterSpacing: 0
+  },
+  selectorPanel: {
+    backgroundColor: "#ffffff",
+    borderColor: "#d9e1e4",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 12,
+    padding: 14
+  },
+  selectorHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between"
+  },
+  selectorTitleBlock: {
+    flexShrink: 0
+  },
+  selectorLabel: {
+    color: "#627078",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0,
+    textTransform: "uppercase"
+  },
+  selectorValue: {
+    color: "#142026",
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 24
+  },
+  selectorHint: {
+    color: "#5f6e75",
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0,
+    textAlign: "right"
+  },
+  agentRail: {
+    gap: 10,
+    paddingRight: 2
+  },
+  agentChip: {
+    backgroundColor: "#f8fafb",
+    borderColor: "#d3dde1",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 6,
+    minHeight: 62,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    width: 168
+  },
+  agentChipActive: {
+    backgroundColor: "#e6f5ef",
+    borderColor: "#007a6a"
+  },
+  agentChipOffline: {
+    backgroundColor: "#faf7f4",
+    borderColor: "#e0d4c9"
+  },
+  agentChipPressed: {
+    opacity: 0.72
+  },
+  agentChipTopline: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8
+  },
+  agentStatusDot: {
+    backgroundColor: "#19a974",
+    borderRadius: 5,
+    height: 10,
+    width: 10
+  },
+  agentStatusDotOffline: {
+    backgroundColor: "#b15d4a"
+  },
+  agentChipLabel: {
+    color: "#142026",
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 0
+  },
+  agentChipDetail: {
+    color: "#5f6e75",
+    fontSize: 12,
+    fontWeight: "700",
     letterSpacing: 0
   },
   metricsGrid: {
