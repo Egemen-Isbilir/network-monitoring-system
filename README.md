@@ -2,13 +2,13 @@
 
 Sunucularını gerçek zamanlı izlemek için ufak ama işlevsel bir sistem. Agent sunucuda çalışıp CPU, RAM, ağ metriklerini toplar; broker bunları alıp dashboard'a iletir; dashboard da hem web'de hem mobilde çalışır. Hepsi aynı kod tabanından.
 
-Ne var ne yok:
-- Birden fazla sunucuyu aynı anda izle
-- CPU, RAM, network grafikleri — hepsi canlı
-- Telefonundan da takip et (Android/iOS)
-- APK çıktısı alıp direkt telefona kur
 
-## Nasıl çalışıyor?
+- Birden fazla sunucuyu aynı anda izleme
+- CPU, RAM, network grafikleri — hepsi canlı veriler
+- Mobilden takip (Android/iOS)
+- APK çıktısı alıp direkt telefona kurulum
+
+ Nasıl çalışıyor?
 
 ```
 senin sunucun (agent) → broker → dashboard (web / telefon)
@@ -80,7 +80,7 @@ BROKER_HOST=0.0.0.0 pnpm broker
 
 ## Güvenlik
 
-Geliştirme yaparken token'a gerek yok, rahat ol. Ama internete açacaksan token şart:
+Geliştirme yaparken token'a gerek yok, Ama internet için gerekli:
 
 ```bash
 export BROKER_AUTH_TOKEN="$(openssl rand -hex 32)"
@@ -102,7 +102,7 @@ EXPO_PUBLIC_BROKER_AUTH_TOKEN="$BROKER_AUTH_TOKEN" \
 pnpm web
 ```
 
-> `EXPO_PUBLIC_*` ile başlayan değişkenler web bundle'da görünür. Production'da broker'ı TLS'li bir reverse proxy (Nginx/Caddy) arkasında çalıştırmak daha temiz olur.
+> `EXPO_PUBLIC_*` ile başlayan değişkenler web bundle'da görünür. Production'da broker'ı TLS'li bir reverse proxy (Nginx/Caddy) arkasında çalıştırmak daha iyi olur.
 
 ## Production'a almak
 
