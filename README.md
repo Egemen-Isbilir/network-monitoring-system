@@ -1,59 +1,65 @@
 # Zero DB Monitoring
 
-Gerçek zamanlı server izleme sistemi. Agent süreçleri sunucudan CPU, RAM ve ağ metriklerini toplar; broker bu metrikleri WebSocket üzerinden dashboard client'larına yayınlar; Expo dashboard aynı kod tabanıyla web, Android ve iOS'ta çalışır.
+Sunucularını gerçek zamanlı izlemek için ufak ama işlevsel bir sistem. Agent sunucuda çalışıp CPU, RAM, ağ metriklerini toplar; broker bunları alıp dashboard'a iletir; dashboard da hem web'de hem mobilde çalışır. Hepsi aynı kod tabanından.
 
-## Mimari
+Ne var ne yok:
+- Birden fazla sunucuyu aynı anda izle
+- CPU, RAM, network grafikleri — hepsi canlı
+- Telefonundan da takip et (Android/iOS)
+- APK çıktısı alıp direkt telefona kur
 
-- `apps/agent`: Sunucuda çalışan metrik toplayıcı.
-- `apps/broker`: Agent ve dashboard WebSocket bağlantılarını yöneten broker.
-- `apps/monitoring-app`: Expo dashboard. Web ve mobil aynı dashboard çekirdeğini kullanır.
-- `packages/ui`: Ortak grafik bileşenleri.
-- `packages/core`: Ortak sabitler ve yardımcı fonksiyonlar.
+## Nasıl çalışıyor?
 
-Veri akışı:
-
-```text
-server agent -> ws://broker:8080/agents -> broker -> ws://broker:8080/clients -> web/mobile dashboard
+```
+senin sunucun (agent) → broker → dashboard (web / telefon)
 ```
 
-## Hızlı Başlatma
+Agent metrikleri toplar, broker'a WebSocket'ten yollar. Broker da bağlı olan tüm dashboard'lara dağıtır. Basit.
+
+## Başlatmak
 
 ```bash
 pnpm install
-pnpm broker
-pnpm agent
-pnpm web
+pnpm broker    # broker'ı başlat
+pnpm agent     # agent'ı başlat (başka bir terminalde)
+pnpm web       # dashboard'u aç
 ```
 
-Web dashboard varsayılan olarak `ws://127.0.0.1:8080/clients` adresine bağlanır. Android emulator kullanırken dashboard otomatik olarak `ws://10.0.2.2:8080/clients` adresini seçer.
+Tarayıcıdan `http://localhost:8081` — hepsi bu. Telefondan bağlanacaksan aşağıdaki mobil kısmına bak.
 
-## Mobil
+## Klasör yapısı
 
-Aynı Wi-Fi ağındaki telefonla test etmek için:
+- `apps/agent` — Sunucuda çalışan metrik toplayıcı
+- `apps/broker` — Ortadaki haberleşme noktası (WebSocket server)
+- `apps/monitoring-app` — Expo dashboard (web + mobil)
+- `packages/ui` — Ortak grafik bileşenleri
+- `packages/core` — Sabitler, yardımcı fonksiyonlar
+
+## Mobilde kullanmak
+
+Telefonunla aynı Wi-Fi'daysan:
 
 ```bash
 pnpm mobile
 ```
 
-Script LAN IP adresini bulur, `REACT_NATIVE_PACKAGER_HOSTNAME` ve `EXPO_PUBLIC_BROKER_WS_URL` değerlerini ayarlar, sonra Expo Go için QR kodu verir. Otomatik IP yanlışsa:
+LAN IP'ni otomatik bulur, broker adresini ayarlar, QR kod basar. Expo Go ile tara, çalışsın.
+
+IP otomatik bulunamazsa elle ver:
 
 ```bash
 MOBILE_HOST_IP=192.168.1.10 pnpm mobile
 ```
 
-Tunnel gerektiğinde:
+İnternet üzerinden bağlanman gerekirse tunnel modu:
 
 ```bash
 pnpm mobile:tunnel
 ```
 
-Özel development client build'i kullanıyorsan:
+### APK derlemek
 
-```bash
-pnpm mobile:dev-client
-```
-
-Android APK almadan önce broker adresini APK içine göm:
+Telefona direkt kurmak için APK alalım. Önce broker adresini APK'ya göm (telefonun erişebileceği bir IP olmalı):
 
 ```bash
 cd apps/monitoring-app
@@ -66,7 +72,7 @@ cd ../..
 pnpm build:android:apk
 ```
 
-`192.168.1.10` yerine broker'ın telefondan erişebildiği LAN/VPS IP adresini yaz. Yerel ağda deneyeceksen broker'ı dış bağlantıya aç:
+`192.168.1.10` yerine kendi broker IP'ni yaz. Yerel ağdaysan broker'ı dışarı açmayı unutma:
 
 ```bash
 BROKER_HOST=0.0.0.0 pnpm broker
@@ -74,7 +80,7 @@ BROKER_HOST=0.0.0.0 pnpm broker
 
 ## Güvenlik
 
-Geliştirme modunda token zorunlu değildir. Broker internete veya ortak ağa açılacaksa token kullan:
+Geliştirme yaparken token'a gerek yok, rahat ol. Ama internete açacaksan token şart:
 
 ```bash
 export BROKER_AUTH_TOKEN="$(openssl rand -hex 32)"
@@ -82,35 +88,35 @@ export EXPO_PUBLIC_BROKER_AUTH_TOKEN="$BROKER_AUTH_TOKEN"
 pnpm broker
 ```
 
-Agent:
+Agent için de aynı token'ı ver:
 
 ```bash
-BROKER_URL=ws://broker-host:8080/agents BROKER_AUTH_TOKEN="$BROKER_AUTH_TOKEN" pnpm agent
+BROKER_URL=ws://broker-adresin:8080/agents BROKER_AUTH_TOKEN="$BROKER_AUTH_TOKEN" pnpm agent
 ```
 
 Dashboard:
 
 ```bash
-EXPO_PUBLIC_BROKER_WS_URL=ws://broker-host:8080/clients \
+EXPO_PUBLIC_BROKER_WS_URL=ws://broker-adresin:8080/clients \
 EXPO_PUBLIC_BROKER_AUTH_TOKEN="$BROKER_AUTH_TOKEN" \
 pnpm web
 ```
 
-Not: `EXPO_PUBLIC_*` değerleri web bundle içinde görülebilir. Public internet deployment'ında broker'ı TLS ve gerçek auth sağlayan bir reverse proxy arkasında çalıştırmak daha doğru olur. Broker'ın kendi token kontrolü LAN, VPN ve preview ortamları için temel koruma sağlar.
+> `EXPO_PUBLIC_*` ile başlayan değişkenler web bundle'da görünür. Production'da broker'ı TLS'li bir reverse proxy (Nginx/Caddy) arkasında çalıştırmak daha temiz olur.
 
-## Deployment
+## Production'a almak
 
-Broker ve agent için temel production env:
+Broker ve agent için temel ayarlar:
 
 ```bash
 BROKER_HOST=0.0.0.0
 BROKER_PORT=8080
-BROKER_AUTH_TOKEN=<long-random-token>
+BROKER_AUTH_TOKEN=<uzun-bir-random-token>
 BROKER_STALE_AGENT_MS=15000
 SAMPLE_INTERVAL_MS=500
 ```
 
-Web statik build:
+Web dashboard'u statik olarak dışa ver:
 
 ```bash
 EXPO_PUBLIC_BROKER_WS_URL=wss://monitor.example.com/clients \
@@ -118,42 +124,33 @@ EXPO_PUBLIC_BROKER_AUTH_TOKEN=<token> \
 pnpm web:export
 ```
 
-Android/iOS preview build:
+TLS için en kolay yol: broker'ı `127.0.0.1:8080`'de tut, Nginx/Caddy ile dışarıya `wss://...` olarak proxy'le. Agent'lar da `BROKER_URL=wss://monitor.example.com/agents` kullanır.
 
-```bash
-pnpm build:android:apk
-pnpm build:ios:preview
-```
+## İzleme & Kontrol
 
-TLS için pratik kurulum: broker'ı `127.0.0.1:8080` üzerinde tut, Nginx/Caddy ile dışarıya `wss://.../agents` ve `wss://.../clients` path'lerini proxy et. Agent makineleri `BROKER_URL=wss://monitor.example.com/agents` kullanır.
-
-## Operasyon
-
-Supervisor/logger:
+Supervisor script (log'ları tutar, süreçleri izler):
 
 ```bash
 BROKER_AUTH_TOKEN=<token> python3 scripts/monitor.py
 ```
 
-Health:
+Sağlık kontrolü:
 
 ```bash
 curl -H "Authorization: Bearer $BROKER_AUTH_TOKEN" http://127.0.0.1:8080/healthz
 ```
 
-Agent listesi:
+Bağlı agent'ları gör:
 
 ```bash
 curl -H "Authorization: Bearer $BROKER_AUTH_TOKEN" http://127.0.0.1:8080/agents
 ```
 
-## Doğrulama
+## Test
 
 ```bash
-pnpm typecheck
-pnpm broker:smoke
-pnpm web:export
-pnpm check
+pnpm typecheck       # tip kontrolü
+pnpm broker:smoke    # broker + agent uçtan uca test
+pnpm web:export      # web build al
+pnpm check           # hepsini çalıştır
 ```
-
-`pnpm broker:smoke` broker'ı test portunda token ile başlatır, yetkisiz `/agents` isteğinin reddedildiğini kontrol eder, bir agent çalıştırır ve metriklerin broker'a ulaştığını doğrular.
