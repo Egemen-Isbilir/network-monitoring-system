@@ -1,0 +1,17 @@
+{
+  "files.watcherExclude": {
+    "**/.expo/**": true,
+    "**/.git/**": true,
+    "**/build/**": true,
+    "**/dist/**": true,
+    "**/logs/**": true,
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "**/.expo": true,
+    "**/build": true,
+    "**/dist": true,
+    "**/logs": true,
+    "**/node_modules": true
+  }
+}

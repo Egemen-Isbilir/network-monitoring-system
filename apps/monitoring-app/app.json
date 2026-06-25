@@ -7,16 +7,38 @@
       "output": "static"
     },
     "android": {
-      "package": "com.zerodbmonitoring.monitoringapp"
+      "package": "com.zerodbmonitoring.monitoringapp",
+      "permissions": [
+        "INTERNET"
+      ],
+      "versionCode": 1
     },
     "ios": {
-      "bundleIdentifier": "com.zerodbmonitoring.monitoringapp"
+      "bundleIdentifier": "com.zerodbmonitoring.monitoringapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "plugins": [
       "expo-router",
-      "expo-dev-client"
+      "expo-dev-client",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "name": "Zero DB Monitoring",
-    "slug": "monitoring-app"
+    "slug": "monitoring-app",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "7525cc01-7d4c-43de-9b6c-8101ca74df3b"
+      }
+    },
+    "owner": "merry_melbourne"
   }
 }

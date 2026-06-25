@@ -17,3 +17,9 @@ apps/*/.expo/
 apps/*/web-build/
 apps/*/ios/
 apps/*/android/
+
+# Large binary files
+*.apk
+*.zip
+logs/
+Pasted image.png

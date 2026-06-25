@@ -16,6 +16,8 @@ Mobil LAN akışı için kökten çalıştır:
 pnpm mobile
 ```
 
+Bu komut Expo Go modunda açılır. Özel development client build'i için `pnpm mobile:dev-client` kullan.
+
 ## Broker Bağlantısı
 
 Varsayılanlar:
@@ -34,6 +36,26 @@ Token gerekiyorsa:
 
 ```bash
 EXPO_PUBLIC_BROKER_AUTH_TOKEN=<token> pnpm web
+```
+
+Fiziksel Android APK için `EXPO_PUBLIC_BROKER_WS_URL` değerini EAS `preview` environment içine kaydet. Bu değer build sırasında JavaScript bundle'a gömülür:
+
+```bash
+pnpm dlx eas-cli@latest env:create \
+  --name EXPO_PUBLIC_BROKER_WS_URL \
+  --value ws://192.168.1.10:8080/clients \
+  --environment preview \
+  --visibility plaintext
+```
+
+Token kullanıyorsan:
+
+```bash
+pnpm dlx eas-cli@latest env:create \
+  --name EXPO_PUBLIC_BROKER_AUTH_TOKEN \
+  --value <token> \
+  --environment preview \
+  --visibility sensitive
 ```
 
 ## Build

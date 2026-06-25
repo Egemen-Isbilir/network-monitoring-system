@@ -1,0 +1,377 @@
+% Zero-DB Monitoring Platform - Dashboard Terimleri ve Metrik Açıklamaları
+% Derleme: pdflatex -interaction=nonstopmode monitor_terimler.tex
+
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish]{babel}
+\usepackage{amsmath}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fontawesome5}
+
+\geometry{margin=2.2cm, top=2cm, bottom=2.5cm}
+\definecolor{darkbg}{HTML}{1A1C1E}
+\definecolor{teal}{HTML}{007A6A}
+\definecolor{magenta}{HTML}{B33682}
+\definecolor{amber}{HTML}{946200}
+\definecolor{bluegray}{HTML}{4B67A1}
+\definecolor{cardbg}{HTML}{F5F7F8}
+\definecolor{greenstatus}{HTML}{16A34A}
+\definecolor{redstatus}{HTML}{DC2626}
+\definecolor{orange}{HTML}{EA580C}
+
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=bluegray}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{teal}{\textbf{Zero-DB Monitoring}}}
+\fancyhead[R]{\small Gerçek Zamanlı Ağ İzleme}
+\fancyfoot[C]{\thepage}
+
+% Metric card command
+\newcommand{\metriccard}[4]{%
+  \begin{tcolorbox}[
+    colback=cardbg,
+    colframe=#3!40,
+    width=0.48\textwidth,
+    boxrule=0.5pt,
+    arc=4pt,
+    left=2mm, right=2mm, top=2mm, bottom=2mm,
+    before skip=4pt, after skip=4pt,
+    fontupper=\small
+  ]
+    \textcolor{#3}{\textbf{\small #1}} \\[2pt]
+    {\LARGE #2} \\[1pt]
+    \textcolor{gray}{\footnotesize #4}
+  \end{tcolorbox}%
+}
+
+\title{\vspace{-1cm}\textbf{Zero-DB Monitoring Platform}\\[4pt]
+\large Dashboard Terimleri ve Metrik Kılavuzu}
+\author{Sistem Dokümantasyonu}
+\date{\today}
+
+\begin{document}
+\shorthandoff{=!}
+
+\maketitle
+\thispagestyle{fancy}
+
+% ---------------------------------------------------------------------------
+\section{Dashboard Genel Görünümü}
+
+Dashboard, broker ve agent bileşenlerinden gelen gerçek zamanlı verileri
+görselleştirir. Sayfa \textbf{4 ana bölümden} oluşur:
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Başlık Çubuğu} --- Platform adı, başlık ve bağlantı durumu
+  \item \textbf{Üst Metrik Izgarası (4 kart)} --- Broker, Agent, CPU, RAM
+  \item \textbf{Ağ Grafiği} --- Network RX/TX hızlarının zaman serisi
+  \item \textbf{Alt Metrik Izgarası (4 kart)} --- Mesaj, Yayın, Uptime, Hata
+\end{enumerate}
+
+\vspace{4pt}
+\begin{tcolorbox}[colback=teal!8, colframe=teal!60, arc=3pt, title=\textbf{Güncel Sistem Durumu}]
+  Broker: \texttt{127.0.0.1:8080} \hspace{8pt}
+  Uptime: 94 saniye \hspace{8pt}
+  Agent: \texttt{egemen-x64} (çevrimiçi)
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Üst Metrik Kartları}
+
+\begin{center}
+% Row 1
+\metriccard{Broker}{Bağlı}{teal}{\texttt{ws://127.0.0.1:8080/clients}}
+\metriccard{Agent}{1/1}{magenta}{\texttt{egemen-x64}}
+\metriccard{CPU}{\%12.82}{amber}{\texttt{currentLoad}}
+\metriccard{RAM}{\%46.47}{bluegray}{\texttt{mem.used}}
+\end{center}
+
+\subsection{Broker}
+\begin{tcolorbox}[colback=teal!5, colframe=teal!50, arc=3pt]
+  \textbf{Gösterdiği değer:} Bağlantı durumu etiketi (Bağlanıyor / Bağlı / 
+  Yeniden Bağlanıyor / Çevrimdışı) + broker WebSocket URL'si.
+
+  \textbf{Anlamı:} Monitoring uygulamasının broker sunucusuna bağlantı durumunu
+  gösterir. \texttt{Bağlı} (yeşil) ise veri akışı aktiftir.
+  \texttt{Bağlanıyor} (sarı) ise WebSocket el sıkışması devam ediyordur.
+  \texttt{Çevrimdışı} (kırmızı) ise broker'a erişilemiyordur.
+\end{tcolorbox}
+
+\subsection{Agent}
+\begin{tcolorbox}[colback=magenta!5, colframe=magenta!50, arc=3pt]
+  \textbf{Gösterdiği değer:} \texttt{çevrimiçi sayısı / toplam agent} + 
+  seçili agent ID'si.
+
+  \textbf{Anlamı:} Sisteme kayıtlı toplam agent sayısı ve bunlardan kaçının
+  aktif bağlantısı olduğu. Alt satırda grafikte gösterilen agent'ın kimliği
+  yazar. Agent'lar sunucularda çalışan hafif metrik toplayıcılardır.
+\end{tcolorbox}
+
+\subsection{CPU}
+\begin{tcolorbox}[colback=amber!5, colframe=amber!50, arc=3pt]
+  \textbf{Gösterdiği değer:} \texttt{currentLoad} (yüzde).
+
+  \textbf{Anlamı:} Seçili agent'ın çalıştığı makinenin anlık CPU kullanım
+  yüzdesidir. Tüm çekirdeklerin ortalaması alınır. \texttt{systeminformation}
+  kütüphanesi ile \texttt{si.currentLoad()} çağrısından gelir.
+
+  \textbf{Detay:} Agent her örnekte çekirdek başına kullanım (user/system/idle)
+  ve ortalama yük (avgLoad) değerlerini de toplar. Dashboard'da sadece özet
+  \texttt{currentLoad} gösterilir.
+\end{tcolorbox}
+
+\subsection{RAM}
+\begin{tcolorbox}[colback=bluegray!5, colframe=bluegray!50, arc=3pt]
+  \textbf{Gösterdiği değer:} \texttt{mem.used} (yüzde).
+
+  \textbf{Anlamı:} Makinenin fiziksel RAM kullanım yüzdesidir. 
+  \texttt{systeminformation} kütüphanesi ile \texttt{si.mem()} çağrısından 
+  gelir. \texttt{usedPercent = (used / total) * 100} formülüyle hesaplanır.
+
+  \textbf{Güncel değerler:} Toplam 30.7 GB RAM, 14.3 GB kullanımda (\%46.47).
+  Swap: 8 GB (\%0 kullanım).
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Ağ Grafiği (NetworkChart)}
+
+Dashboard'un orta bölümünde Skia/CanvasKit tabanlı bir çizgi grafiği
+bulunur:
+
+\begin{tcolorbox}[colback=gray!5, colframe=gray!50, arc=3pt,
+  title=\textbf{Network RX/TX Grafiği}]
+  \textbf{Eksenler:}
+  \begin{itemize}[nosep]
+    \item \textbf{X ekseni:} Zaman (son 180 örnek, her biri $\approx$500ms)
+    \item \textbf{Y ekseni:} Mbps (megabit/saniye)
+  \end{itemize}
+  \textbf{Çizgiler:}
+  \begin{itemize}[nosep]
+    \item \textcolor{teal}{\textbf{Mavi çizgi}} = RX (Download / İndirme hızı)
+    \item \textcolor{magenta}{\textbf{Pembe çizgi}} = TX (Upload / Gönderme hızı)
+  \end{itemize}
+  \textbf{Güncel:} RX: 0.99 Mbps \hspace{4pt} TX: 0.99 Mbps
+\end{tcolorbox}
+
+\subsection{Veri Noktaları}
+Her veri noktası (\texttt{NetworkChartPoint}) şunları içerir:
+\begin{itemize}[nosep]
+  \item \texttt{timestampMs} --- UNIX milisaniye zaman damgası
+  \item \texttt{rxMbps} --- Saniyedeki indirme hızı (megabit)
+  \item \texttt{txMbps} --- Saniyedeki gönderme hızı (megabit)
+\end{itemize}
+
+\noindent
+Dönüşüm: $\displaystyle \text{rxMbps} = \frac{\text{rxBytesPerSecond} \times 8}{1\,000\,000}$
+
+% ---------------------------------------------------------------------------
+\section{Alt Metrik Kartları}
+
+\begin{center}
+\metriccard{Mesaj}{179}{teal}{124 örnek tamponda}
+\metriccard{Yayın}{914}{magenta}{2 UI client}
+\metriccard{Uptime}{1dk 34sn}{bluegray}{broker}
+\metriccard{Hata}{0}{amber}{akış normal}
+\end{center}
+
+\subsection{Mesaj (totalAgentMessages)}
+\begin{tcolorbox}[colback=teal!5, colframe=teal!50, arc=3pt]
+  \textbf{Gösterdiği değer:} Agent'lardan broker'a ulaşan toplam mesaj sayısı.
+
+  \textbf{Anlamı:} Broker'ın başlangıcından itibaren tüm agent'lardan aldığı
+  toplam mesaj sayacıdır. Her agent örneği (CPU, RAM, network) bir mesajdır.
+  Agent her 500ms'de bir örnek gönderir --- dolayısıyla bir agent için
+  saniyede $\approx$2 mesaj üretilir.
+
+  \textbf{Alt satır:} Dashboard'un tamponunda tuttuğu örnek sayısı (maksimum 180).
+\end{tcolorbox}
+
+\subsection{Yayın (totalBroadcasts)}
+\begin{tcolorbox}[colback=magenta!5, colframe=magenta!50, arc=3pt]
+  \textbf{Gösterdiği değer:} Broker'ın UI istemcilere yaptığı toplam yayın sayısı.
+
+  \textbf{Anlamı:} Broker, bağlı tüm UI istemcilere her 100ms'de bir
+  (10 Hz) anlık görüntü (snapshot) gönderir. Bu sayaç tüm bu yayınların
+  toplamıdır.
+
+  \textbf{Alt satır:} Şu anda bağlı UI istemci sayısı (şu an 2 client).
+
+  \textbf{Hesaplama:} $\text{broadcast} = \text{UI\_client\_sayısı} \times \text{10 Hz} \times \text{uptime\_saniye}$
+\end{tcolorbox}
+
+\subsection{Uptime}
+\begin{tcolorbox}[colback=bluegray!5, colframe=bluegray!50, arc=3pt]
+  \textbf{Gösterdiği değer:} Broker'ın ne kadar süredir çalıştığı
+  (saniye cinsinden, insan-okunur formatta).
+
+  \textbf{Anlamı:} Broker sürecinin başlangıcından itibaren geçen süre.
+  Broker yeniden başlatılırsa sıfırlanır.
+\end{tcolorbox}
+
+\subsection{Hata (totalInvalidMessages)}
+\begin{tcolorbox}[colback=amber!5, colframe=amber!50, arc=3pt]
+  \textbf{Gösterdiği değer:} Geçersiz/reddedilen mesaj sayısı.
+
+  \textbf{Anlamı:} Broker'ın geçersiz JSON, binary mesaj veya eksik
+  \texttt{agentId} sebebiyle reddettiği mesajların sayacıdır. İdeal değer
+  \textbf{0}'dır --- sıfırdan büyükse veri bütünlüğü sorunu vardır.
+
+  \textbf{Alt satır:} Son hata mesajı veya \texttt{"akış normal"}.
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Broker İstatistikleri (Healthcheck)}
+
+Broker \texttt{/healthz} HTTP endpoint'i üzerinden aşağıdaki istatistikleri
+sunar. Bu veriler hem dashboard'da hem de log sisteminde kullanılır:
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.9\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Alan} & \textbf{Açıklama} \\
+\midrule
+\texttt{uptimeSeconds} & Broker'ın çalışma süresi (saniye) \\
+\texttt{knownAgents} & Şimdiye kadar kaydedilen benzersiz agent sayısı \\
+\texttt{onlineAgents} & Şu anda WebSocket bağlantısı açık agent sayısı \\
+\texttt{agentSockets} & Aktif agent WebSocket bağlantı sayısı \\
+\texttt{uiClients} & Bağlı UI istemci sayısı (dashboard, mobil uygulama) \\
+\texttt{totalAgentMessages} & Toplam işlenen agent mesajı \\
+\texttt{totalUiMessages} & UI istemcilerden gelen toplam mesaj \\
+\texttt{totalBroadcasts} & UI istemcilere gönderilen toplam snapshot \\
+\texttt{totalDroppedBroadcasts} & Arabellek doluluğu sebebiyle atlanan yayınlar \\
+\texttt{totalInvalidMessages} & Geçersiz formatta reddedilen mesajlar \\
+\bottomrule
+\end{tabularx}
+\caption{Broker \texttt{/healthz} endpoint alanları}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Agent Metrik Yapısı}
+
+Her agent örneği (\texttt{agent.metrics}) aşağıdaki veri yapısını taşır:
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Alan} & \textbf{Açıklama} \\
+\midrule
+\texttt{type} & Mesaj tipi: \texttt{"agent.metrics"} \\
+\texttt{agentId} & Agent kimliği (örn. \texttt{egemen-x64}) \\
+\texttt{sequence} & Artan sıra numarası \\
+\texttt{timestamp} & ISO 8601 zaman damgası \\
+\texttt{cpu.currentLoad} & Anlık CPU kullanım yüzdesi (tüm çekirdekler) \\
+\texttt{cpu.currentLoadUser} & Kullanıcı alanı CPU yüzdesi \\
+\texttt{cpu.currentLoadSystem} & Sistem alanı CPU yüzdesi \\
+\texttt{cpu.currentLoadIdle} & Boşta CPU yüzdesi \\
+\texttt{cpu.avgLoad} & Ortalama yük (load average) \\
+\texttt{cpu.cpus[N]} & Çekirdek başına: index, load, loadUser, loadSystem, loadIdle \\
+\texttt{memory.total} & Toplam RAM (byte) \\
+\texttt{memory.used} & Kullanılan RAM (byte) \\
+\texttt{memory.free} & Boş RAM (byte) \\
+\texttt{memory.available} & Kullanılabilir RAM (byte) \\
+\texttt{memory.usedPercent} & RAM kullanım yüzdesi \\
+\texttt{memory.swapTotal} & Toplam swap alanı \\
+\texttt{memory.swapUsed} & Kullanılan swap \\
+\texttt{network.totals.rxBytes} & Toplam alınan byte \\
+\texttt{network.totals.txBytes} & Toplam gönderilen byte \\
+\texttt{network.totals.rxBytesPerSecond} & Saniyelik indirme hızı \\
+\texttt{network.totals.txBytesPerSecond} & Saniyelik gönderme hızı \\
+\texttt{network.interfaces[N]} & Arayüz başına: iface, rx/txBytes, rx/txErrors, rx/txDropped \\
+\bottomrule
+\end{tabularx}
+\caption{Agent \texttt{agent.metrics} mesaj yapısı}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Bağlantı Durumları}
+
+Dashboard sağ üst köşede bir durum etiketi gösterir:
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.7\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Etiket} & \textbf{Renk} & \textbf{Anlam} \\
+\midrule
+Bağlanıyor & Sarı & WebSocket el sıkışması sürüyor \\
+Bağlı & Yeşil & Veri akışı aktif \\
+Yeniden Bağlanıyor & Turuncu & Bağlantı koptu, tekrar deneniyor \\
+Çevrimdışı & Kırmızı & Broker'a erişilemiyor \\
+\bottomrule
+\end{tabularx}
+\caption{Bağlantı durumları}
+\end{table}
+
+\noindent
+Yeniden bağlanma stratejisi: Üstel geri çekilme (exponential backoff).
+İlk gecikme 750ms, her başarısız denemede 1.7 kat artar, maksimum 6 saniye.
+
+% ---------------------------------------------------------------------------
+\section{Teknik Mimari Özeti}
+
+\begin{tcolorbox}[colback=gray!5, colframe=gray!70, arc=3pt,
+  title={\textbf{Sistem Bileşenleri ve Veri Akışı}}]
+  \begin{center}
+  \begin{tikzpicture}[node distance=2.8cm, auto,
+    box/.style={rectangle, draw, rounded corners, minimum width=2.8cm, 
+    minimum height=0.9cm, text centered, font=\small},
+    arrow/.style={-{Stealth[scale=0.8]}, thick}]
+
+    \node[box, fill=teal!15] (agent) {Agent\\(Node.js)};
+    \node[box, fill=magenta!15, right of=agent] (broker) {Broker\\(Node.js)};
+    \node[box, fill=amber!15, right of=broker] (ui) {Dashboard\\(Expo/React Native)};
+    \node[box, fill=bluegray!15, below of=broker] (log) {Python Supervisor\\(Loglama)};
+
+    \draw[arrow, teal] (agent) -- node[above, font=\footnotesize]{WebSocket\\agent.metrics} (broker);
+    \draw[arrow, magenta] (broker) -- node[above, font=\footnotesize]{WebSocket\\broker.snapshot} (ui);
+    \draw[arrow, bluegray] (broker) -- node[right, font=\footnotesize]{HTTP\\/healthz, /agents} (log);
+
+  \end{tikzpicture}
+  \end{center}
+
+  \textbf{Veri akışı:}
+  \begin{enumerate}[nosep]
+    \item Agent her 500ms'de CPU, RAM, ağ metriklerini toplar
+    \item WebSocket ile broker'a \texttt{agent.metrics} mesajı gönderir
+    \item Broker dairesel tamponda (3600 kapasite) saklar
+    \item UI istemcilere her 100ms'de (10 Hz) \texttt{broker.snapshot} yayınlar
+    \item Python supervisor; healthcheck, metrik ve süreç loglarını tutar
+  \end{enumerate}
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section*{Oturum Özeti}
+\addcontentsline{toc}{section}{Oturum Özeti}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.65\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Özellik} & \textbf{Değer} \\
+\midrule
+Hostname & \texttt{egemen} \\
+Platform & Linux 6.17.0-35-generic \\
+Mimari & x64 (24 CPU çekirdeği) \\
+RAM & 30.7 GB (\%46.47 kullanım) \\
+Swap & 8 GB (\%0 kullanım) \\
+Agent & \texttt{egemen-x64} \\
+Örnekleme & 500ms aralık \\
+Broadcast & 10 Hz (100ms) \\
+Hata & 0 (sıfır) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

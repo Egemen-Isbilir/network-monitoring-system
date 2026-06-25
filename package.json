@@ -13,6 +13,7 @@
     "web": "pnpm --filter ./apps/monitoring-app web",
     "mobile": "bash scripts/start-mobile.sh",
     "mobile:tunnel": "bash scripts/start-mobile.sh --tunnel",
+    "mobile:dev-client": "bash scripts/start-mobile.sh --dev-client",
     "build:android:apk": "pnpm --filter ./apps/monitoring-app build:android:apk",
     "build:android:dev": "pnpm --filter ./apps/monitoring-app build:android:dev",
     "build:ios:preview": "pnpm --filter ./apps/monitoring-app build:ios:preview",

@@ -1,0 +1,378 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish]{babel}
+\usepackage{amsmath}
+\usepackage{geometry}
+\geometry{a4paper, margin=2.2cm, top=2cm, bottom=2.5cm}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc,arrows.meta,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{fontawesome5}
+\usepackage{parskip}
+
+% Colors
+\definecolor{primary}{HTML}{1a73e8}
+\definecolor{secondary}{HTML}{34a853}
+\definecolor{accent}{HTML}{ea4335}
+\definecolor{warn}{HTML}{fbbc04}
+\definecolor{cardbg}{HTML}{f8f9fa}
+\definecolor{darkbg}{HTML}{1e1e2e}
+\definecolor{darktext}{HTML}{cdd6f4}
+
+% Page style
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{primary}{\textbf{Zero DB Monitoring}}}
+\fancyhead[R]{\textcolor{gray}{Teknik Dokümantasyon}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Metric card for dashboard-style displays
+\newcommand{\metriccard}[4]{%
+  \begin{tcolorbox}[
+    colback=cardbg, colframe=#3!40, width=0.48\textwidth,
+    boxrule=0.5pt, arc=4pt, left=3mm, right=3mm, top=3mm, bottom=3mm
+  ]
+    \textcolor{#3}{\textbf{\small #1}} \\[2pt]
+    {\LARGE #2} \\[1pt]
+    \textcolor{gray}{\footnotesize #4}
+  \end{tcolorbox}%
+}
+
+% Detail box
+\newtcolorbox{detailbox}[1][]{
+  colback=cardbg, colframe=primary!50, arc=4pt,
+  boxrule=0.5pt, left=4mm, right=4mm, top=3mm, bottom=3mm,
+  breakable, #1
+}
+
+% Alert box
+\newtcolorbox{alertbox}{
+  colback=accent!5, colframe=accent!70, arc=4pt,
+  boxrule=0.5pt, left=4mm, right=4mm, top=3mm, bottom=3mm,
+  breakable
+}
+
+\begin{document}
+\shorthandoff{=!}
+
+% ── TITLE PAGE ──
+\begin{center}
+  \vspace*{2cm}
+  {\Huge \textbf{Zero DB Monitoring}}\\[8pt]
+  {\Large Gerçek Zamanlı Sunucu ve Ağ İzleme Sistemi}\\[16pt]
+  {\large Teknik Dokümantasyon}\\[4pt]
+  \textcolor{gray}{\today}
+  \vspace{1.5cm}
+
+  \begin{tcolorbox}[colback=primary!5, colframe=primary!50, arc=6pt,
+    width=0.85\textwidth, boxrule=0.5pt]
+    \begin{center}
+      \textbf{Sürüm:} 0.1.0 \quad$\bullet$\quad
+      \textbf{Node.js:} $\geq$ 22 \quad$\bullet$\quad
+      \textbf{Paket Yöneticisi:} pnpm 11.5 \\
+      \textbf{Mimari:} Agent $\rightarrow$ Broker $\rightarrow$ Dashboard
+    \end{center}
+  \end{tcolorbox}
+\end{center}
+
+\vspace{1cm}
+
+% ── WHAT IS THIS? ──
+\section{Sistem Nedir?}
+
+Zero DB Monitoring, bir sunucunun veya bilgisayarın anlık durumunu
+\textbf{canlı olarak} izleyen, CPU, RAM, ağ ve sistem metriklerini toplayan,
+eşik bazlı hata/uyarı üreten ve tüm bu verileri bir web panelinde görselleştiren
+gerçek zamanlı bir izleme sistemidir.
+
+\begin{detailbox}[title={\textbf{Temel Kullanım Alanları}}]
+  \begin{itemize}[nosep]
+    \item Tek sunucudan yüzlerce sunucuya kadar merkezi izleme
+    \item CPU/RAM şişmesinde anında alarm
+    \item Ağ performans sorunlarını tespit (yavaşlama, jitter, paket kaybı)
+    \item Production ortamlarında proaktif sorun giderme
+    \item Mobil cihazlardan sunucu durumunu takip etme
+  \end{itemize}
+\end{detailbox}
+
+% ── ARCHITECTURE ──
+\section{Mimari}
+
+Sistem 3 bağımsız bileşenden oluşur ve WebSocket protokolü üzerinden haberleşir:
+
+\vspace{4pt}
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.6cm,
+  box/.style={rectangle, draw, rounded corners=8pt, minimum width=4.2cm,
+    minimum height=2.6cm, align=center, font=\small},
+  agent/.style={box, fill=secondary!10, draw=secondary!70},
+  broker/.style={box, fill=primary!10, draw=primary!70},
+  dashbox/.style={box, fill=warn!10, draw=warn!70},
+  arrow/.style={-{Stealth[length=3mm]}, line width=1pt}
+]
+
+\node[agent] (agent1) {\textbf{Agent 1}\\[4pt]\footnotesize Sunucu A\\\footnotesize CPU/RAM/Ağ};
+\node[agent, below=0.3cm of agent1] (agent2) {\textbf{Agent 2}\\[4pt]\footnotesize Sunucu B\\\footnotesize CPU/RAM/Ağ};
+\node[agent, below=0.3cm of agent2] (agent3) {\textbf{Agent N}\\[4pt]\footnotesize Sunucu N\\\footnotesize CPU/RAM/Ağ};
+
+\node[broker, right=2.8cm of agent2, minimum height=3.4cm] (broker) {
+  \textbf{BROKER}\\[4pt]
+  \footnotesize WebSocket Sunucu\\[2pt]
+  \footnotesize \texttt{/agents} (giriş)\\[2pt]
+  \footnotesize \texttt{/clients} (çıkış)\\[2pt]
+  \footnotesize Buffer + Broadcast
+};
+
+\node[dashbox, right=2.8cm of broker, minimum width=5cm, minimum height=2.8cm] (dashnode) {
+  \textbf{DASHBOARD}\\[4pt]
+  \footnotesize Web \faDesktop \quad Android \faAndroid \quad iOS \faApple\\[2pt]
+  \footnotesize Canlı metrikler\\[2pt]
+  \footnotesize Hata uyarıları\\[2pt]
+  \footnotesize Geçmiş kayıtlar
+};
+
+\draw[arrow, secondary] (agent1.east) -- (broker.west |- agent1.east);
+\draw[arrow, secondary] (agent2.east) -- (broker.west);
+\draw[arrow, secondary] (agent3.east) -- (broker.west |- agent3.east);
+
+\draw[arrow, primary!70] (broker.east) -- (dashnode.west);
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{8pt}
+\begin{detailbox}[title={\textbf{Veri Akışı (Adım Adım)}}]
+  \begin{enumerate}[nosep]
+    \item \textbf{Agent}, her 500ms'de bir CPU, RAM ve ağ metriklerini örnekler
+    \item Örneklenen veri, WebSocket üzerinden \texttt{/agents} endpoint'ine JSON olarak gönderilir
+    \item \textbf{Broker}, gelen veriyi 3600 örneklik dairesel buffer'da saklar
+    \item Broker, saniyede 10 kez tüm bağlı dashboard client'larına broadcast yapar
+    \item \textbf{Dashboard}, gelen veriyi anlık olarak ekrana basar ve eşik kontrollerini yapar
+  \end{enumerate}
+\end{detailbox}
+
+% ── COMPONENTS ──
+\section{Bileşenler}
+
+\subsection{Agent (\texttt{apps/agent})}
+
+İzlenen \textbf{her sunucuda} çalışan hafif bir Node.js sürecidir. Temel görevleri:
+
+\begin{detailbox}
+  \textbf{Toplanan Metrikler:}
+
+  \medskip
+  \begin{tabularx}{\textwidth}{@{} p{2.5cm} X @{}}
+    \textbf{CPU} & Her çekirdeğin ayrı ayrı yükü (\%), toplam kullanım (user/system/idle kırılımı), ortalama yük (load average). 24 çekirdeğe kadar destek. \\[6pt]
+    \textbf{RAM} & Toplam, kullanılan, boş, aktif, kullanılabilir bellek (byte ve \%). Swap kullanımı, buff/cache detayı. \\[6pt]
+    \textbf{Ağ} & Her arayüzün (WiFi, ethernet, loopback) anlık RX/TX hızı (bytes/s), toplam trafik, hata/düşen paket sayıları, arayüz durumu (up/down). \\[6pt]
+    \textbf{Sistem} & Hostname, işletim sistemi, kernel sürümü, CPU mimarisi, uptime, PID, Node.js sürümü. \\
+  \end{tabularx}
+\end{detailbox}
+
+\medskip
+\textbf{Buffer Mekanizması:} Broker bağlantısı koparsa, agent 3600 örneğe kadar
+(son $\sim$30 dakika) veriyi bellekte biriktirir. Bağlantı tekrar kurulduğunda
+topluca gönderir — veri kaybı olmaz.
+
+\subsection{Broker (\texttt{apps/broker})}
+
+Sistemin \textbf{merkezi sinir sistemi}. Tek başına çalışan bir WebSocket sunucusudur:
+
+\begin{detailbox}
+  \begin{itemize}[nosep]
+    \item Agent'lardan gelen metrikleri \texttt{/agents} endpoint'inden kabul eder
+    \item Dashboard client'larının \texttt{/clients} endpoint'inden bağlanmasını sağlar
+    \item Her agent için 3600 örneklik dairesel buffer tutar
+    \item Saniyede 10 kez tüm client'lara broadcast yapar
+    \item Agent takibi: bağlı/çevrimdışı/stale (15sn mesaj gelmeyen) durumu
+    \item \texttt{/healthz} REST endpoint'i ile anlık istatistikler
+    \item \texttt{/agents} REST endpoint'i ile tüm agent'ların detaylı durumu
+    \item Opsiyonel token tabanlı kimlik doğrulama (\texttt{BROKER\_AUTH\_TOKEN})
+  \end{itemize}
+\end{detailbox}
+
+\subsection{Dashboard (\texttt{apps/monitoring-app})}
+
+Expo/React Native tabanlı, \textbf{aynı kod tabanıyla} web, Android ve iOS'ta çalışan
+kullanıcı panelidir.
+
+\begin{detailbox}[title={\textbf{Canlı Sekmesi — Gösterilen Metrikler}}]
+  \medskip
+
+  \metriccard{BROKER}{Bağlı}{primary}{Gecikme: 1ms}
+  \metriccard{AGENT}{1/1}{secondary}{egemen-x64}
+  \metriccard{CPU}{\%7}{warn}{Eşik: \%80}
+  \metriccard{RAM}{\%30}{warn}{Eşik: \%90}
+  \metriccard{DOWNLOAD}{3.25 Mbps}{accent}{Eşik: min 10 Mbps}
+  \metriccard{UPLOAD}{3.82 Mbps}{secondary}{Eşik: min 3 Mbps}
+  \metriccard{PING}{64ms}{primary}{Eşik: max 150ms}
+  \metriccard{JITTER}{64ms}{accent}{Eşik: max 40ms}
+  \metriccard{GEÇMİŞ}{19 kayıt}{primary}{5 hata / 5s aralık}
+\end{detailbox}
+
+\medskip
+\textbf{Diğer Sekmeler:}
+\begin{itemize}[nosep]
+  \item \textbf{Geçmiş:} Tüm kayıtların listesi ve hata sayıları
+  \item \textbf{Sistem:} Broker'ın kendi metrikleri
+  \item \textbf{Admin paneli:} Eşik değerlerini ayarlama (CPU max, RAM max, Download min, vs.)
+\end{itemize}
+
+\textbf{Kontroller:}
+Durdur, Yenile, Otomatik, Temizle butonları ile veri akışı yönetilir.
+Kayıt aralığı 1s, 5s, 10s, 30s, 60s olarak seçilebilir.
+
+% ── ALERT SYSTEM ──
+\section{Hata ve Uyarı Sistemi}
+
+Dashboard'un en kritik özelliği, belirlenen eşikler aşıldığında anında uyarı
+üretmesidir.
+
+\begin{detailbox}[title={\textbf{Varsayılan Eşik Değerleri}}]
+  \begin{center}
+  \begin{tabularx}{0.9\textwidth}{@{} l c c c @{}}
+    \toprule
+    \textbf{Metrik} & \textbf{Eşik} & \textbf{Durum} & \textbf{Açıklama} \\
+    \midrule
+    CPU Kullanımı      & \%80 üstü  & hata & İşlemci aşırı yüklenmiş \\
+    RAM Kullanımı      & \%90 üstü  & hata & Bellek tükenmek üzere \\
+    Download Hızı      & 10 Mbps altı & hata & İnternet çok yavaş \\
+    Upload Hızı        & 3 Mbps altı  & hata & Gönderim yavaş \\
+    İnternet Ping      & 150ms üstü   & hata & Gecikme yüksek \\
+    Jitter             & 40ms üstü    & hata & Bağlantı kararsız \\
+    Broker Gecikmesi   & 10ms üstü    & hata & Broker yanıt vermiyor \\
+    \bottomrule
+  \end{tabularx}
+  \end{center}
+\end{detailbox}
+
+\begin{alertbox}
+  \textbf{Örnek Uyarı:} \textit{``Download 3.25 Mbps $<$ 10 Mbps / Jitter 64ms $>$ 40ms''}
+
+  Panelin üst kısmında kırmızı ``HATA'' bildirimi olarak görünür ve geçmişte
+  kaç hata oluştuğu takip edilir. Admin panelinden tüm eşikler dinamik olarak
+  değiştirilebilir.
+\end{alertbox}
+
+% ── TECHNICAL DETAILS ──
+\section{Teknik Detaylar}
+
+\begin{detailbox}
+  \begin{tabularx}{\textwidth}{@{} p{3.5cm} X @{}}
+    \textbf{Programlama Dili}    & TypeScript (Node.js agent/broker, React Native/Expo dashboard) \\
+    \textbf{Paket Yöneticisi}    & pnpm 11.5 (monorepo, 6 workspace) \\
+    \textbf{İletişim Protokolü}  & WebSocket (ws), REST (health/agent sorguları) \\
+    \textbf{Node.js Sürümü}      & $\geq$ 22.0.0 \\
+    \textbf{Örnekleme Aralığı}   & 500ms (agent) \\
+    \textbf{Broadcast Hızı}      & 10 Hz (saniyede 10 kez) \\
+    \textbf{Buffer Kapasitesi}   & 3600 örnek/agent ($\sim$30 dakika) \\
+    \textbf{Stale Agent Süresi}  & 15 saniye \\
+    \textbf{Web Bundle}          & 2.3 MB (production export) \\
+    \textbf{Mobil Çıktılar}      & Android APK (139 MB), iOS preview build \\
+  \end{tabularx}
+\end{detailbox}
+
+\subsection{Monorepo Yapısı}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.8cm,
+  box/.style={rectangle, draw, rounded corners=5pt, minimum width=3.8cm,
+    minimum height=1cm, align=center, font=\small},
+  root/.style={box, fill=primary!15, draw=primary!70},
+  app/.style={box, fill=secondary!10, draw=secondary!60},
+  pkg/.style={box, fill=warn!10, draw=warn!60}
+]
+
+\node[root] (root) {\textbf{zero-db-monitoring-platform}};
+\node[app, below=of root, xshift=-3.5cm] (agent) {apps/agent\\\footnotesize Metrik toplayıcı};
+\node[app, below=of root] (broker) {apps/broker\\\footnotesize WebSocket sunucu};
+\node[app, below=of root, xshift=3.5cm] (dash) {apps/monitoring-app\\\footnotesize Expo dashboard};
+\node[pkg, below=of broker, xshift=-2.5cm] (ui) {packages/ui\\\footnotesize Ortak grafikler};
+\node[pkg, below=of broker, xshift=2.5cm] (core) {packages/core\\\footnotesize Sabitler/yardımcılar};
+
+\draw[primary!60, line width=0.8pt] (root.south) -- (agent.north);
+\draw[primary!60, line width=0.8pt] (root.south) -- (broker.north);
+\draw[primary!60, line width=0.8pt] (root.south) -- (dash.north);
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Doğrulama ve Test}
+
+\begin{detailbox}[title={\textbf{Komutlar}}]
+  \begin{tabularx}{\textwidth}{@{} l X @{}}
+    \texttt{pnpm broker:smoke}  & Broker'ı test portunda başlatır, agent bağlanır,
+                                  metrik iletimini doğrular, temiz kapanır. \\
+    \texttt{pnpm typecheck}      & TypeScript tip kontrolü. \\
+    \texttt{pnpm check}          & typecheck + broker:smoke + web:export zinciri. \\
+    \texttt{pnpm web:export}     & Web statik build çıktısı alır. \\
+  \end{tabularx}
+\end{detailbox}
+
+% ── DEPLOYMENT ──
+\section{Deployment (Kurulum ve Çalıştırma)}
+
+\subsection{Hızlı Başlatma (Geliştirme)}
+
+\begin{detailbox}
+  \begin{verbatim}
+  1. pnpm install
+  2. pnpm broker        # WebSocket sunucu (port 8080)
+  3. pnpm agent         # Metrik toplayıcı
+  4. pnpm web           # Web dashboard (geliştirme modu)
+  \end{verbatim}
+\end{detailbox}
+
+\subsection{Production Web Sunumu}
+
+\begin{detailbox}
+  \begin{verbatim}
+  # Build
+  pnpm web:export
+
+  # Statik sunucu ile serve
+  python3 -m http.server 19006 --bind 0.0.0.0 \
+    --directory /tmp/zero-db-monitoring-web
+
+  # Erişim
+  http://127.0.0.1:19006/            (yerel)
+  http://192.168.x.x:19006/          (ağdan)
+  \end{verbatim}
+\end{detailbox}
+
+\subsection{Güvenlik ve Production}
+
+\begin{alertbox}
+  \textbf{Dikkat:} Geliştirme modunda token zorunlu değildir. Broker internete
+  veya ortak ağa açılacaksa \texttt{BROKER\_AUTH\_TOKEN} kullanılmalıdır.
+  Production'da broker'ı TLS sağlayan bir reverse proxy (Nginx/Caddy) arkasında
+  çalıştırmak önerilir.
+\end{alertbox}
+
+% ── CLOSING ──
+\vspace{8pt}
+\begin{center}
+  \begin{tcolorbox}[colback=primary!5, colframe=primary!50, arc=8pt,
+    width=0.9\textwidth, boxrule=0.5pt]
+    \begin{center}
+      \textbf{Zero DB Monitoring} \quad$\mid$\quad
+      Gerçek Zamanlı $\cdot$ Hafif $\cdot$ Çok Platformlu \\
+      Agent $\rightarrow$ Broker $\rightarrow$ Dashboard
+    \end{center}
+  \end{tcolorbox}
+\end{center}
+
+\end{document}

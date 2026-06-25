@@ -40,13 +40,33 @@ if [[ -n "${EXPO_PUBLIC_BROKER_AUTH_TOKEN}" ]]; then
 else
   printf 'Broker auth: disabled\n'
 fi
-printf 'Telefon aynı Wi-Fi ağındaysa Expo Go ile QR kodu okut.\n'
 
-HOST_MODE="--host lan"
-if [[ "${1:-}" == "--tunnel" ]]; then
-  HOST_MODE="--tunnel"
-  shift
+HOST_ARGS=(--lan)
+RUNTIME_ARGS=(--go)
+PASSTHROUGH_ARGS=()
+
+for argument in "$@"; do
+  case "${argument}" in
+    --tunnel)
+      HOST_ARGS=(--tunnel)
+      ;;
+    --dev-client)
+      RUNTIME_ARGS=(--dev-client)
+      ;;
+    *)
+      PASSTHROUGH_ARGS+=("${argument}")
+      ;;
+  esac
+done
+
+if [[ "${RUNTIME_ARGS[0]}" == "--go" ]]; then
+  printf 'Çalışma modu: Expo Go. Telefonda QR kodu okut.\n'
+else
+  printf 'Çalışma modu: development client.\n'
 fi
 
 cd "${ROOT_DIR}"
-exec pnpm --filter ./apps/monitoring-app exec expo start ${HOST_MODE} "$@"
+exec pnpm --filter ./apps/monitoring-app exec expo start \
+  "${HOST_ARGS[@]}" \
+  "${RUNTIME_ARGS[@]}" \
+  "${PASSTHROUGH_ARGS[@]}"

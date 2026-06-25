@@ -35,7 +35,7 @@ Aynı Wi-Fi ağındaki telefonla test etmek için:
 pnpm mobile
 ```
 
-Script LAN IP adresini bulur, `REACT_NATIVE_PACKAGER_HOSTNAME` ve `EXPO_PUBLIC_BROKER_WS_URL` değerlerini ayarlar, sonra Expo QR kodu verir. Otomatik IP yanlışsa:
+Script LAN IP adresini bulur, `REACT_NATIVE_PACKAGER_HOSTNAME` ve `EXPO_PUBLIC_BROKER_WS_URL` değerlerini ayarlar, sonra Expo Go için QR kodu verir. Otomatik IP yanlışsa:
 
 ```bash
 MOBILE_HOST_IP=192.168.1.10 pnpm mobile
@@ -45,6 +45,31 @@ Tunnel gerektiğinde:
 
 ```bash
 pnpm mobile:tunnel
+```
+
+Özel development client build'i kullanıyorsan:
+
+```bash
+pnpm mobile:dev-client
+```
+
+Android APK almadan önce broker adresini APK içine göm:
+
+```bash
+cd apps/monitoring-app
+pnpm dlx eas-cli@latest env:create \
+  --name EXPO_PUBLIC_BROKER_WS_URL \
+  --value ws://192.168.1.10:8080/clients \
+  --environment preview \
+  --visibility plaintext
+cd ../..
+pnpm build:android:apk
+```
+
+`192.168.1.10` yerine broker'ın telefondan erişebildiği LAN/VPS IP adresini yaz. Yerel ağda deneyeceksen broker'ı dış bağlantıya aç:
+
+```bash
+BROKER_HOST=0.0.0.0 pnpm broker
 ```
 
 ## Güvenlik
